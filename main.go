@@ -6,6 +6,7 @@ import (
 
 	linzoneapp "github.com/patyhank/linzone-hub/internal/app"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
 
 //go:embed all:frontend/dist
@@ -21,6 +22,7 @@ func main() {
 		Icon:        appIcon,
 		Services: []application.Service{
 			application.NewService(linzoneapp.NewService()),
+			application.NewService(notifications.New()),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

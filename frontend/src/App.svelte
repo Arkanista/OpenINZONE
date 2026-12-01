@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Service } from '../bindings/github.com/patyhank/linzone-hub/internal/app/index.js';
+  import { NotificationService } from '../bindings/github.com/wailsapp/wails/v3/pkg/services/notifications/index.js';
 
   type DeviceSummary = { index: number; path: string; model: string; product: string; manufacturer: string; serial: string; vendorId: number; productId: number; usagePage: number; usage: number; interface: number; kind: 'headset' | 'buds' | 'mouse' | 'keyboard' | string; isBuds: boolean };
   type BatteryCell = { percent: number; status: number };
@@ -21,7 +22,13 @@
   const eqBands = ['31.5', '63', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
   const eqPresets = ['FLAT', 'BASS BOOST', 'MUSIC / VIDEO', 'FPS', 'CUSTOM'];
   const eqAxes = ['STANDARD', 'IMMERSION', 'VICTORY'];
-  const tabs = ['Live', 'Profiles', 'Bluetooth', 'Buttons', 'Spatial'] as const;
+  const notificationLanguage = navigator.language.toLowerCase().startsWith('pl') ? 'pl' : navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+  const notificationText = {
+    en: { settings: 'Settings', notifications: 'Notifications', desktop: 'Desktop', title: 'Low headset battery', left: 'Left earbud', right: 'Right earbud', headset: 'Headset', remaining: 'battery remaining', option: 'Low-battery notifications', description: 'Notify when a headset or either earbud reaches 50%, 25%, or 10% battery. Uses Freedesktop Notifications (KDE Plasma and other compatible Linux desktops); the charging case is excluded.' },
+    pl: { settings: 'Ustawienia', notifications: 'Powiadomienia', desktop: 'Pulpit', title: 'Niski poziom baterii słuchawek', left: 'Lewa słuchawka', right: 'Prawa słuchawka', headset: 'Słuchawki', remaining: 'baterii pozostało', option: 'Powiadomienia o niskim poziomie baterii', description: 'Powiadamiaj, gdy bateria słuchawek lub którejkolwiek słuchawki dousznej osiągnie 50%, 25% lub 10%. Wykorzystuje Freedesktop Notifications (KDE Plasma i inne zgodne środowiska Linux); etui ładujące jest pomijane.' },
+    zh: { settings: '設定', notifications: '通知', desktop: '桌面', title: '耳機電量偏低', left: '左耳', right: '右耳', headset: '耳機', remaining: '電量剩餘', option: '低電量通知', description: '耳機或左右耳電量達到 50%、25% 或 10% 時發送通知。使用 Freedesktop Notifications（KDE Plasma 與其他相容的 Linux 桌面環境）；不包含充電盒。' },
+  }[notificationLanguage];
+  const tabs = ['Live', 'Profiles', 'Bluetooth', 'Buttons', 'Spatial', notificationText.settings] as const;
   const touchActions = [
     ['Mic mute', 1], ['Volume up', 2], ['Volume down', 3], ['NC / Ambient / Off', 4], ['Game up', 5], ['Chat up', 6], ['Play / Pause', 7], ['Previous', 8], ['Next', 9], ['Quick attention', 10], ['No function', 255],
   ];
@@ -63,6 +70,9 @@
   let mouseButtonIndex = $state(4), mouseButtonTypeDef = $state(255), mouseButtonKeyType = $state(255), mouseButtonKeyCode1 = $state(0), mouseButtonKeyCode2 = $state(0), mouseButtonPreset = $state('Default');
   let profileName = $state('Default headset profile'), selectedPreset = $state('FLAT'), selectedAxis = $state('STANDARD'), eqValues = $state(eqBands.map(() => 0));
   let profiles: Profile[] = $state([{ id: 1, name: 'Default headset profile', preset: 'FLAT', axis: 'STANDARD', eq: eqBands.map(() => 0), controls: {} }]);
+  let batteryNotificationsEnabled = $state(localStorage.getItem('linzone.battery-notifications') !== 'false');
+  let batteryObservations: Record<string, number> = loadBatteryObservations();
+  let batteryPollInProgress = false;
   let liveTimers: Record<string, number> = {};
   let stateRequestId = 0;
 
@@ -88,6 +98,65 @@
   function headphoneVolumeMax(): number { return activeDevice()?.isBuds ? 30 : 100; }
   function headphoneVolumeUnit(): string { return activeDevice()?.isBuds ? ' / 30' : '%'; }
   function clampHeadphoneVolume(value: number): number { return Math.max(0, Math.min(headphoneVolumeMax(), Number(value) || 0)); }
+
+  function loadBatteryObservations(): Record<string, number> {
+    try {
+      const saved = JSON.parse(localStorage.getItem('linzone.battery-observations.v1') ?? '{}') as Record<string, unknown>;
+      return Object.fromEntries(Object.entries(saved).filter(([, value]) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100)) as Record<string, number>;
+    } catch {
+      return {};
+    }
+  }
+
+  function batteryThreshold(percent: number): number | null {
+    if (percent <= 10) return 10;
+    if (percent <= 25) return 25;
+    if (percent <= 50) return 50;
+    return null;
+  }
+
+  async function checkBatteryNotifications() {
+    if (batteryPollInProgress || !batteryNotificationsEnabled) return;
+    batteryPollInProgress = true;
+    try {
+      const connectedDevices = await Service.ListDevices();
+      for (const device of connectedDevices) {
+        if (!device.isBuds && device.kind !== 'headset') continue;
+        try {
+          const state = await Service.GetDeviceState(device.index);
+          if (!state) continue;
+
+          const cells = device.isBuds
+            ? [['left', notificationText.left, state.battery.left], ['right', notificationText.right, state.battery.right]] as const
+            : [['headset', notificationText.headset, state.battery.headset]] as const;
+          for (const [side, label, cell] of cells) {
+            if (!cell || cell.percent < 0 || cell.percent > 100) continue;
+            const observationKey = `${device.serial || device.path}:${side}`;
+            const previousPercent = batteryObservations[observationKey];
+            const threshold = batteryThreshold(cell.percent);
+            if (threshold !== null && (previousPercent === undefined || previousPercent > threshold)) {
+              await NotificationService.SendNotification({
+                id: `battery-${observationKey}-${threshold}`,
+                title: `${notificationText.title}: ${device.model}`,
+                subtitle: '',
+                body: `${label}: ${cell.percent}% ${notificationText.remaining}`,
+                categoryId: '',
+                data: {},
+              });
+            }
+            batteryObservations[observationKey] = cell.percent;
+          }
+        } catch (err) {
+          error = `Battery notification check failed for ${device.model}: ${String(err)}`;
+        }
+      }
+      localStorage.setItem('linzone.battery-observations.v1', JSON.stringify(batteryObservations));
+    } catch (err) {
+      error = `Battery notification check failed: ${String(err)}`;
+    } finally {
+      batteryPollInProgress = false;
+    }
+  }
 
   function deviceIcon(device: DeviceSummary): string {
     const pidKey = `0x${device.productId.toString(16).toUpperCase().padStart(4, '0')}`;
@@ -270,6 +339,13 @@
     if (saved) profiles = JSON.parse(saved);
     refreshDevices();
   });
+
+  $effect(() => {
+    if (!batteryNotificationsEnabled) return;
+    const timer = window.setInterval(() => void checkBatteryNotifications(), 60_000);
+    void checkBatteryNotifications();
+    return () => window.clearInterval(timer);
+  });
 </script>
 
 <main class="shell">
@@ -424,6 +500,14 @@
             <div><h2>HRTF / 360 Spatial</h2><p>360 Spatial / Surround</p><label class="check"><input type="checkbox" bind:checked={surroundEnabled} /> Surround enabled</label><button class="primary" onclick={applySpatial}>套用 Surround</button></div>
           </article>
         {/if}
+      {/if}
+
+      {#if activeTab === notificationText.settings}
+        <article class="panel">
+          <div class="panel-title"><h2>{notificationText.notifications}</h2><span>{notificationText.desktop}</span></div>
+          <label class="check"><input type="checkbox" bind:checked={batteryNotificationsEnabled} onchange={() => localStorage.setItem('linzone.battery-notifications', String(batteryNotificationsEnabled))} /> {notificationText.option}</label>
+          <p class="muted">{notificationText.description}</p>
+        </article>
       {/if}
     </section>
   </div>
