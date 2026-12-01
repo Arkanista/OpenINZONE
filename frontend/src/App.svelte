@@ -25,6 +25,10 @@
   function t(text: string): string { return translate(language, text); }
 
   const eqBands = ['31.5', '63', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
+  const defaultBatteryPollIntervalSeconds = 300;
+  const minBatteryPollIntervalSeconds = 30;
+  const maxBatteryPollIntervalSeconds = 3600;
+  const batteryAlertThresholds = [50, 25, 10] as const;
   const eqPresets = ['FLAT', 'BASS BOOST', 'MUSIC / VIDEO', 'FPS', 'CUSTOM'];
   const eqAxes = ['STANDARD', 'IMMERSION', 'VICTORY'];
   const tabs = ['Live', 'Profiles', 'Bluetooth', 'Buttons', 'Spatial', 'Settings'] as const;
@@ -84,9 +88,11 @@
   let profileName = $state(t('Default headset profile')), selectedPreset = $state('FLAT'), selectedAxis = $state('STANDARD'), eqValues = $state(eqBands.map(() => 0));
   let profiles: Profile[] = $state([{ id: 1, name: t('Default headset profile'), preset: 'FLAT', axis: 'STANDARD', eq: eqBands.map(() => 0), controls: {} }]);
   let batteryNotificationsEnabled = $state(localStorage.getItem('linzone.battery-notifications') !== 'false');
+  let batteryPollIntervalSeconds = $state(loadBatteryPollIntervalSeconds());
   let sendingTestNotification = $state(false);
   let batteryObservations: Record<string, number> = loadBatteryObservations();
   let batteryPollInProgress = false;
+  let batteryPollTimer: number | undefined;
   let liveTimers: Record<string, number> = {};
   let stateRequestId = 0;
 
@@ -124,6 +130,13 @@
     }
   }
 
+  function loadBatteryPollIntervalSeconds(): number {
+    const saved = Number(localStorage.getItem('linzone.battery-poll-interval-seconds'));
+    return Number.isInteger(saved) && saved >= minBatteryPollIntervalSeconds && saved <= maxBatteryPollIntervalSeconds
+      ? saved
+      : defaultBatteryPollIntervalSeconds;
+  }
+
   function batteryThreshold(percent: number): number | null {
     if (percent <= 10) return 10;
     if (percent <= 25) return 25;
@@ -149,8 +162,10 @@
             if (!cell || cell.percent < 0 || cell.percent > 100) continue;
             const observationKey = `${device.serial || device.path}:${side}`;
             const previousPercent = batteryObservations[observationKey];
-            const threshold = batteryThreshold(cell.percent);
-            if (threshold !== null && (previousPercent === undefined || previousPercent > threshold)) {
+            const crossedThresholds = previousPercent === undefined
+              ? [batteryThreshold(cell.percent)].filter((threshold): threshold is number => threshold !== null)
+              : batteryAlertThresholds.filter((threshold) => previousPercent > threshold && cell.percent <= threshold);
+            for (const threshold of crossedThresholds) {
               await NotificationService.SendNotification({
                 id: `battery-${observationKey}-${threshold}`,
                 title: `${t('Low headset battery')}: ${device.model}`,
@@ -172,6 +187,21 @@
     } finally {
       batteryPollInProgress = false;
     }
+  }
+
+  function restartBatteryPolling() {
+    if (batteryPollTimer === undefined) return;
+    window.clearInterval(batteryPollTimer);
+    batteryPollTimer = window.setInterval(() => void checkBatteryNotifications(), batteryPollIntervalSeconds * 1000);
+  }
+
+  function saveBatteryPollInterval() {
+    const value = Number(batteryPollIntervalSeconds);
+    batteryPollIntervalSeconds = Number.isFinite(value)
+      ? Math.min(maxBatteryPollIntervalSeconds, Math.max(minBatteryPollIntervalSeconds, Math.round(value)))
+      : defaultBatteryPollIntervalSeconds;
+    localStorage.setItem('linzone.battery-poll-interval-seconds', String(batteryPollIntervalSeconds));
+    restartBatteryPolling();
   }
 
   async function sendTestNotification() {
@@ -403,11 +433,14 @@
         void refreshState(true);
       }
     }, 25000);
-    const batteryTimer = window.setInterval(() => void checkBatteryNotifications(), 60_000);
+    batteryPollTimer = window.setInterval(() => void checkBatteryNotifications(), batteryPollIntervalSeconds * 1000);
     void checkBatteryNotifications();
     return () => {
       window.clearInterval(timer);
-      window.clearInterval(batteryTimer);
+      if (batteryPollTimer !== undefined) {
+        window.clearInterval(batteryPollTimer);
+        batteryPollTimer = undefined;
+      }
     };
   });
 </script>
@@ -574,6 +607,8 @@
           <div class="panel-title"><h2>{t('Notifications')}</h2><span>{t('Desktop')}</span></div>
           <label class="check"><input type="checkbox" bind:checked={batteryNotificationsEnabled} onchange={() => localStorage.setItem('linzone.battery-notifications', String(batteryNotificationsEnabled))} /> {t('Low-battery notifications')}</label>
           <p class="muted">{t('Notify when a headset or either earbud reaches 50%, 25%, or 10% battery. Uses Freedesktop Notifications (KDE Plasma and other compatible Linux desktops); the charging case is excluded.')}</p>
+          <label>{t('Battery polling interval (seconds)')}<input type="number" min={minBatteryPollIntervalSeconds} max={maxBatteryPollIntervalSeconds} step="1" bind:value={batteryPollIntervalSeconds} onchange={saveBatteryPollInterval} /></label>
+          <p class="muted">{t('Battery polling interval help')}</p>
           <button class="primary" onclick={sendTestNotification} disabled={sendingTestNotification}>{t(sendingTestNotification ? 'Sending test notification' : 'Send test notification')}</button>
         </article>
       {/if}
