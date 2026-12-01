@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { Service } from '../bindings/github.com/patyhank/linzone-hub/internal/app/index.js';
   import { NotificationService } from '../bindings/github.com/wailsapp/wails/v3/pkg/services/notifications/index.js';
+  import { translate, type Language } from './i18n';
 
   type DeviceSummary = { index: number; path: string; model: string; product: string; manufacturer: string; serial: string; vendorId: number; productId: number; usagePage: number; usage: number; interface: number; kind: 'headset' | 'buds' | 'mouse' | 'keyboard' | string; isBuds: boolean };
   type BatteryCell = { percent: number; status: number };
@@ -20,55 +21,59 @@
   type Profile = { id: number; name: string; preset: string; axis: string; eq: number[]; controls: Record<string, number | boolean> };
   type ModelIconMap = { products?: Record<string, { marketing_name: string; icon_file: string }>; pid_map?: Record<string, string> };
 
+  let language = $state<Language>('zh-TW');
+  function t(text: string): string { return translate(language, text); }
+
   const eqBands = ['31.5', '63', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
   const eqPresets = ['FLAT', 'BASS BOOST', 'MUSIC / VIDEO', 'FPS', 'CUSTOM'];
   const eqAxes = ['STANDARD', 'IMMERSION', 'VICTORY'];
-  const notificationLanguage = navigator.language.toLowerCase().startsWith('pl') ? 'pl' : navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en';
-  const notificationText = {
-    en: { settings: 'Settings', notifications: 'Notifications', desktop: 'Desktop', title: 'Low headset battery', left: 'Left earbud', right: 'Right earbud', headset: 'Headset', remaining: 'battery remaining', option: 'Low-battery notifications', description: 'Notify when a headset or either earbud reaches 50%, 25%, or 10% battery. Uses Freedesktop Notifications (KDE Plasma and other compatible Linux desktops); the charging case is excluded.' },
-    pl: { settings: 'Ustawienia', notifications: 'Powiadomienia', desktop: 'Pulpit', title: 'Niski poziom baterii słuchawek', left: 'Lewa słuchawka', right: 'Prawa słuchawka', headset: 'Słuchawki', remaining: 'baterii pozostało', option: 'Powiadomienia o niskim poziomie baterii', description: 'Powiadamiaj, gdy bateria słuchawek lub którejkolwiek słuchawki dousznej osiągnie 50%, 25% lub 10%. Wykorzystuje Freedesktop Notifications (KDE Plasma i inne zgodne środowiska Linux); etui ładujące jest pomijane.' },
-    zh: { settings: '設定', notifications: '通知', desktop: '桌面', title: '耳機電量偏低', left: '左耳', right: '右耳', headset: '耳機', remaining: '電量剩餘', option: '低電量通知', description: '耳機或左右耳電量達到 50%、25% 或 10% 時發送通知。使用 Freedesktop Notifications（KDE Plasma 與其他相容的 Linux 桌面環境）；不包含充電盒。' },
-  }[notificationLanguage];
-  const tabs = [
-    { id: 'Live', label: 'Na żywo' },
-    { id: 'Profiles', label: 'Profile' },
-    { id: 'Bluetooth', label: 'Bluetooth' },
-    { id: 'Buttons', label: 'Przyciski' },
-    { id: 'Spatial', label: 'Przestrzenny' },
-    { id: 'Settings', label: notificationText.settings },
-  ] as const;
+  const tabs = ['Live', 'Profiles', 'Bluetooth', 'Buttons', 'Spatial', 'Settings'] as const;
   const touchActions = [
-    ['Wyciszenie mikrofonu', 1], ['Głośniej', 2], ['Ciszej', 3], ['ANC / Ambient / Wył.', 4], ['Gra głośniej', 5], ['Czat głośniej', 6], ['Odtwarzaj / Pauza', 7], ['Poprzedni utwór', 8], ['Następny utwór', 9], ['Szybka uwaga', 10], ['Brak funkcji', 255],
-  ];
+    ['Mic mute', 1], ['Volume up', 2], ['Volume down', 3], ['NC / Ambient / Off', 4], ['Game up', 5], ['Chat up', 6], ['Play / Pause', 7], ['Previous', 8], ['Next', 9], ['Quick attention', 10], ['No function', 255],
+  ] as const;
   const autoPower = [0, 5, 15, 30, 60, 180];
   const reportRates = [500, 1000, 2000, 4000, 8000];
-  const mouseButtons = [[1, 'Lewy'], [2, 'Prawy'], [3, 'Środkowy'], [4, 'Boczny 1'], [5, 'Boczny 2']];
-  const mouseTypeDefs = [[255, 'Domyślny'], [0, 'Wyłączony'], [64, 'Zmień mapowanie']];
-  const mouseKeyTypes = [[255, 'Pusty'], [0, 'Mysz'], [1, 'Klawiatura'], [2, 'Media']];
+  const mouseButtons = [[1, 'Left'], [2, 'Right'], [3, 'Middle'], [4, 'Side 1'], [5, 'Side 2']] as const;
+  const mouseTypeDefs = [[255, 'Default'], [0, 'Off'], [64, 'Remap']] as const;
+  const mouseKeyTypes = [[255, 'Empty'], [0, 'Mouse'], [1, 'Keyboard'], [2, 'Media']] as const;
   const mousePresets = [
-    { label: 'Default', name: 'Domyślny', typeDef: 255, keyType: 255, keyCode1: 0, keyCode2: 0 },
-    { label: 'Off', name: 'Wyłączony', typeDef: 0, keyType: 255, keyCode1: 0, keyCode2: 0 },
-    { label: 'Mouse Left', name: 'Lewy przycisk myszy', typeDef: 64, keyType: 0, keyCode1: 1, keyCode2: 0 },
-    { label: 'Mouse Right', name: 'Prawy przycisk myszy', typeDef: 64, keyType: 0, keyCode1: 2, keyCode2: 0 },
-    { label: 'Mouse Middle', name: 'Środkowy przycisk myszy', typeDef: 64, keyType: 0, keyCode1: 3, keyCode2: 0 },
-    { label: 'Mouse Button 4', name: 'Przycisk myszy 4', typeDef: 64, keyType: 0, keyCode1: 4, keyCode2: 0 },
-    { label: 'Mouse Button 5', name: 'Przycisk myszy 5', typeDef: 64, keyType: 0, keyCode1: 5, keyCode2: 0 },
-    { label: 'Play / Pause', name: 'Odtwarzaj / Pauza', typeDef: 64, keyType: 2, keyCode1: 0xCD, keyCode2: 0 },
-    { label: 'Previous Track', name: 'Poprzedni utwór', typeDef: 64, keyType: 2, keyCode1: 0xB6, keyCode2: 0 },
-    { label: 'Next Track', name: 'Następny utwór', typeDef: 64, keyType: 2, keyCode1: 0xB5, keyCode2: 0 },
-    { label: 'Mute', name: 'Wycisz', typeDef: 64, keyType: 2, keyCode1: 0xE2, keyCode2: 0 },
-    { label: 'Volume Down', name: 'Ciszej', typeDef: 64, keyType: 2, keyCode1: 0xEA, keyCode2: 0 },
-    { label: 'Volume Up', name: 'Głośniej', typeDef: 64, keyType: 2, keyCode1: 0xE9, keyCode2: 0 },
+    { label: 'Default', typeDef: 255, keyType: 255, keyCode1: 0, keyCode2: 0 },
+    { label: 'Off', typeDef: 0, keyType: 255, keyCode1: 0, keyCode2: 0 },
+    { label: 'Mouse Left', typeDef: 64, keyType: 0, keyCode1: 1, keyCode2: 0 },
+    { label: 'Mouse Right', typeDef: 64, keyType: 0, keyCode1: 2, keyCode2: 0 },
+    { label: 'Mouse Middle', typeDef: 64, keyType: 0, keyCode1: 3, keyCode2: 0 },
+    { label: 'Mouse Button 4', typeDef: 64, keyType: 0, keyCode1: 4, keyCode2: 0 },
+    { label: 'Mouse Button 5', typeDef: 64, keyType: 0, keyCode1: 5, keyCode2: 0 },
+    { label: 'Play / Pause', typeDef: 64, keyType: 2, keyCode1: 0xCD, keyCode2: 0 },
+    { label: 'Previous Track', typeDef: 64, keyType: 2, keyCode1: 0xB6, keyCode2: 0 },
+    { label: 'Next Track', typeDef: 64, keyType: 2, keyCode1: 0xB5, keyCode2: 0 },
+    { label: 'Mute', typeDef: 64, keyType: 2, keyCode1: 0xE2, keyCode2: 0 },
+    { label: 'Volume Down', typeDef: 64, keyType: 2, keyCode1: 0xEA, keyCode2: 0 },
+    { label: 'Volume Up', typeDef: 64, keyType: 2, keyCode1: 0xE9, keyCode2: 0 },
   ];
 
   let devices: DeviceSummary[] = $state([]);
   let selectedIndex = $state(0);
   let deviceState: DeviceState | null = $state(null);
   let modelMap: ModelIconMap = $state({});
-  let activeTab: (typeof tabs)[number]['id'] = $state('Live');
+  let activeTab: (typeof tabs)[number] = $state('Live');
   let loading = $state(false);
-  let message = $state('Gotowe');
+  let message = $state<{ key: string; values: Record<string, string>; translatedValues: string[] }>({ key: 'Ready', values: {}, translatedValues: [] });
   let error = $state('');
+
+  function setMessage(key: string, values: Record<string, string> = {}, translatedValues: string[] = []) {
+    message = { key, values, translatedValues };
+  }
+  function changeLanguage() {
+    localStorage.setItem('linzone.language', language);
+    document.documentElement.lang = language;
+  }
+  function messageText(): string {
+    return t(message.key).replace(/\{(\w+)\}/g, (match, key: string) => {
+      const value = message.values[key];
+      return value === undefined ? match : message.translatedValues.includes(key) ? t(value) : value;
+    });
+  }
 
   let headphoneVolume = $state(50), micVolume = $state(50), sidetone = $state(20), gameChatMix = $state(50);
   let ambientMode = $state(2), ambientLevel = $state(50), voiceFocus = $state(false);
@@ -76,8 +81,8 @@
   let assignSlot = $state(0), assignAction = $state(1);
   let mouseProfile = $state(1), mouseDpi = $state(800), mouseReportRate = $state(1000), mouseLod = $state(1), mouseBrightness = $state(128), mouseRed = $state(255), mouseGreen = $state(255), mouseBlue = $state(255), mouseMotionSync = $state(false), mouseSensorSnap = $state(false);
   let mouseButtonIndex = $state(4), mouseButtonTypeDef = $state(255), mouseButtonKeyType = $state(255), mouseButtonKeyCode1 = $state(0), mouseButtonKeyCode2 = $state(0), mouseButtonPreset = $state('Default');
-  let profileName = $state('Domyślny profil słuchawek'), selectedPreset = $state('FLAT'), selectedAxis = $state('STANDARD'), eqValues = $state(eqBands.map(() => 0));
-  let profiles: Profile[] = $state([{ id: 1, name: 'Domyślny profil słuchawek', preset: 'FLAT', axis: 'STANDARD', eq: eqBands.map(() => 0), controls: {} }]);
+  let profileName = $state(t('Default headset profile')), selectedPreset = $state('FLAT'), selectedAxis = $state('STANDARD'), eqValues = $state(eqBands.map(() => 0));
+  let profiles: Profile[] = $state([{ id: 1, name: t('Default headset profile'), preset: 'FLAT', axis: 'STANDARD', eq: eqBands.map(() => 0), controls: {} }]);
   let batteryNotificationsEnabled = $state(localStorage.getItem('linzone.battery-notifications') !== 'false');
   let batteryObservations: Record<string, number> = loadBatteryObservations();
   let batteryPollInProgress = false;
@@ -86,29 +91,28 @@
 
   function hex(value: number): string { return `0x${value.toString(16).toUpperCase().padStart(4, '0')}`; }
   function batteryText(cell?: BatteryCell | null): string {
-    if (!cell) return 'N/A';
+    if (!cell) return t('N/A');
     return cell.status === 1 ? `${cell.percent}%⚡` : `${cell.percent}%`;
   }
-  function percentText(value?: number | null): string { return value === undefined || value === null ? 'N/A' : `${value}%`; }
-  function stateText(state?: SimpleState | null): string { return state?.value === undefined || state?.value === null ? 'N/A' : String(state.value); }
+  function percentText(value?: number | null): string { return value === undefined || value === null ? t('N/A') : `${value}%`; }
+  function stateText(state?: SimpleState | null): string { return state?.value === undefined || state?.value === null ? t('N/A') : String(state.value); }
   function activeDevice(): DeviceSummary | null { return devices.find((d) => d.index === selectedIndex) ?? null; }
   function isMouseDevice(device?: DeviceSummary | null): boolean { return device?.kind === 'mouse'; }
-  function mouseButtonName(index: number): string { return mouseButtons.find(([value]) => value === index)?.[1] as string ?? `Przycisk ${index}`; }
-  function mouseTypeDefText(value: number): string { return mouseTypeDefs.find(([id]) => id === value)?.[1] as string ?? `0x${value.toString(16).toUpperCase().padStart(2, '0')}`; }
-  function mouseKeyTypeText(value: number): string { return mouseKeyTypes.find(([id]) => id === value)?.[1] as string ?? `0x${value.toString(16).toUpperCase().padStart(2, '0')}`; }
+  function mouseButtonName(index: number): string {
+    const name = mouseButtons.find(([value]) => value === index)?.[1];
+    return name ? t(name) : `${t('Button')} ${index}`;
+  }
+  function mouseTypeDefText(value: number): string { return t(mouseTypeDefs.find(([id]) => id === value)?.[1] as string ?? `0x${value.toString(16).toUpperCase().padStart(2, '0')}`); }
+  function mouseKeyTypeText(value: number): string { return t(mouseKeyTypes.find(([id]) => id === value)?.[1] as string ?? `0x${value.toString(16).toUpperCase().padStart(2, '0')}`); }
   function mouseKeyText(button: MouseButtonState): string { return `${mouseKeyTypeText(button.keyType)} ${button.keyCode1}/${button.keyCode2}`; }
   function hasPermissionWarning(state?: DeviceState | null): boolean {
     return Boolean(state?.warnings?.some((warning) => /permission|denied|拒絕|權限|hidraw/i.test(warning)));
   }
   function batterySummary(state?: DeviceState | null): string {
-    if (!state) return 'Bateria N/A';
-    if (state.device.isBuds) return `L ${batteryText(state.battery.left)} · P ${batteryText(state.battery.right)} · Etui ${batteryText(state.battery.case)}`;
-    return `Bateria ${batteryText(state.battery.headset)}`;
+    if (!state) return t('Battery N/A');
+    if (state.device.isBuds) return `${t('L')} ${batteryText(state.battery.left)} · ${t('R')} ${batteryText(state.battery.right)} · ${t('Case')} ${batteryText(state.battery.case)}`;
+    return `${t('Battery')} ${batteryText(state.battery.headset)}`;
   }
-  function clampPercent(value: number): number { return Math.max(0, Math.min(100, Number(value) || 0)); }
-  function headphoneVolumeMax(): number { return activeDevice()?.isBuds ? 30 : 100; }
-  function headphoneVolumeUnit(): string { return activeDevice()?.isBuds ? ' / 30' : '%'; }
-  function clampHeadphoneVolume(value: number): number { return Math.max(0, Math.min(headphoneVolumeMax(), Number(value) || 0)); }
 
   function loadBatteryObservations(): Record<string, number> {
     try {
@@ -138,8 +142,8 @@
           if (!state) continue;
 
           const cells = device.isBuds
-            ? [['left', notificationText.left, state.battery.left], ['right', notificationText.right, state.battery.right]] as const
-            : [['headset', notificationText.headset, state.battery.headset]] as const;
+            ? [['left', 'Left earbud', state.battery.left], ['right', 'Right earbud', state.battery.right]] as const
+            : [['headset', 'Headset', state.battery.headset]] as const;
           for (const [side, label, cell] of cells) {
             if (!cell || cell.percent < 0 || cell.percent > 100) continue;
             const observationKey = `${device.serial || device.path}:${side}`;
@@ -148,9 +152,9 @@
             if (threshold !== null && (previousPercent === undefined || previousPercent > threshold)) {
               await NotificationService.SendNotification({
                 id: `battery-${observationKey}-${threshold}`,
-                title: `${notificationText.title}: ${device.model}`,
+                title: `${t('Low headset battery')}: ${device.model}`,
                 subtitle: '',
-                body: `${label}: ${cell.percent}% ${notificationText.remaining}`,
+                body: `${t(label)}: ${cell.percent}% ${t('battery remaining')}`,
                 categoryId: '',
                 data: {},
               });
@@ -158,16 +162,21 @@
             batteryObservations[observationKey] = cell.percent;
           }
         } catch (err) {
-          error = `Battery notification check failed for ${device.model}: ${String(err)}`;
+          error = `${t('Battery notification check failed for')} ${device.model}: ${String(err)}`;
         }
       }
       localStorage.setItem('linzone.battery-observations.v1', JSON.stringify(batteryObservations));
     } catch (err) {
-      error = `Battery notification check failed: ${String(err)}`;
+      error = `${t('Battery notification check failed')}: ${String(err)}`;
     } finally {
       batteryPollInProgress = false;
     }
   }
+
+  function clampPercent(value: number): number { return Math.max(0, Math.min(100, Number(value) || 0)); }
+  function headphoneVolumeMax(): number { return activeDevice()?.isBuds ? 30 : 100; }
+  function headphoneVolumeUnit(): string { return activeDevice()?.isBuds ? ' / 30' : '%'; }
+  function clampHeadphoneVolume(value: number): number { return Math.max(0, Math.min(headphoneVolumeMax(), Number(value) || 0)); }
 
   function deviceIcon(device: DeviceSummary): string {
     const pidKey = `0x${device.productId.toString(16).toUpperCase().padStart(4, '0')}`;
@@ -230,7 +239,7 @@
     if (selectedIndex === index && deviceState) return;
     selectedIndex = index;
     resetLiveControls();
-    message = 'Odczytywanie stanu urządzenia...';
+    setMessage('讀取裝置狀態...');
     await refreshState();
   }
 
@@ -238,7 +247,7 @@
     loading = true; error = '';
     try {
       devices = await Service.ListDevices();
-      if (!devices.length) { deviceState = null; message = 'Nie wykryto obsługiwanych urządzeń INZONE. Sprawdź uprawnienia USB/HID i reguły udev.'; return; }
+      if (!devices.length) { deviceState = null; setMessage('未偵測到支援的 INZONE 裝置。請確認 USB/HID 權限與 udev rule。'); return; }
       if (!devices.some((d) => d.index === selectedIndex)) selectedIndex = devices[0].index;
       await refreshState();
     } catch (err) { error = String(err); } finally { loading = false; }
@@ -257,7 +266,7 @@
       deviceState = nextState;
       if (!silent) {
         syncControls(nextState);
-        message = `Odczytano: ${nextState?.device.model ?? 'urządzenie'}`;
+        setMessage('已讀取 {model}', { model: nextState?.device.model ?? 'device' });
       }
     } catch (err) {
       if (!silent) error = String(err);
@@ -268,14 +277,14 @@
 
   async function applyControl(label: string, action: () => Promise<void>, refresh = true) {
     loading = true; error = '';
-    try { await action(); message = `${label} — wysłano`; if (refresh) await refreshState(); } catch (err) { error = String(err); } finally { loading = false; }
+    try { await action(); setMessage('{label} 已送出', { label }, ['label']); if (refresh) await refreshState(); } catch (err) { error = String(err); } finally { loading = false; }
   }
 
   async function repairUdevPermissions() {
-    loading = true; error = ''; message = 'Oczekiwanie na autoryzację systemową do naprawy uprawnień udev...';
+    loading = true; error = ''; setMessage('等待系統授權以修復 udev 權限...');
     try {
       await Service.RepairUdevPermissions();
-      message = 'Uprawnienia udev zostały naprawione — odłącz i podłącz ponownie urządzenie lub zeskanuj.';
+      setMessage('udev 權限已修復，請重新插拔裝置或重新掃描。');
       await refreshDevices();
     } catch (err) {
       error = String(err);
@@ -318,7 +327,7 @@
   }
 
   function applyMouseButton() {
-    void applyControl('Przycisk myszy', () => Service.SetMouseButton(selectedIndex, Number(mouseButtonIndex), Number(mouseButtonTypeDef), Number(mouseButtonKeyType), Number(mouseButtonKeyCode1), Number(mouseButtonKeyCode2)));
+    void applyControl('Mouse button', () => Service.SetMouseButton(selectedIndex, Number(mouseButtonIndex), Number(mouseButtonTypeDef), Number(mouseButtonKeyType), Number(mouseButtonKeyCode1), Number(mouseButtonKeyCode2)));
   }
 
   function saveProfile() {
@@ -326,7 +335,7 @@
     const next = { id: Date.now(), name: profileName, preset: selectedPreset, axis: selectedAxis, eq: [...eqValues], controls };
     profiles = [next, ...profiles.filter((p) => p.name !== profileName)];
     localStorage.setItem('linzone.profiles', JSON.stringify(profiles));
-    message = `Zapisano profil: ${profileName}`;
+    setMessage('已儲存 profile：{name}', { name: profileName });
   }
 
   function loadProfile(profile: Profile) {
@@ -349,15 +358,23 @@
     mouseBlue = Number(profile.controls.mouseBlue ?? mouseBlue);
     mouseMotionSync = Boolean(profile.controls.mouseMotionSync ?? mouseMotionSync);
     mouseSensorSnap = Boolean(profile.controls.mouseSensorSnap ?? mouseSensorSnap);
-    message = `Wczytano profil: ${profile.name}`;
+    setMessage('已載入 profile：{name}', { name: profile.name });
   }
 
-  function exportProfiles() { message = JSON.stringify(profiles); }
+  function exportProfiles() { setMessage('{json}', { json: JSON.stringify(profiles) }); }
 
   onMount(() => {
     fetch('/inzone-assets/model_icon_map.json').then((r) => r.json()).then((value) => (modelMap = value)).catch(() => undefined);
+    const savedLanguage = localStorage.getItem('linzone.language');
+    if (savedLanguage === 'zh-TW' || savedLanguage === 'en' || savedLanguage === 'pl') language = savedLanguage;
+    document.documentElement.lang = language;
     const saved = localStorage.getItem('linzone.profiles');
-    if (saved) profiles = JSON.parse(saved);
+    if (saved) {
+      profiles = JSON.parse(saved);
+    } else {
+      profileName = t('Default headset profile');
+      profiles = [{ id: 1, name: profileName, preset: 'FLAT', axis: 'STANDARD', eq: eqBands.map(() => 0), controls: {} }];
+    }
     void refreshDevices();
 
     const timer = window.setInterval(() => {
@@ -365,93 +382,94 @@
         void refreshState(true);
       }
     }, 25000);
-    return () => window.clearInterval(timer);
-  });
-
-  $effect(() => {
-    if (!batteryNotificationsEnabled) return;
-    const timer = window.setInterval(() => void checkBatteryNotifications(), 60_000);
+    const batteryTimer = window.setInterval(() => void checkBatteryNotifications(), 60_000);
     void checkBatteryNotifications();
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      window.clearInterval(batteryTimer);
+    };
   });
 </script>
 
 <main class="shell">
   <section class="topbar">
-    <div class="brand"><img src="/inzone-assets/resources/app_notify_icon.png" alt="" /><div><h1>LINZONE Hub</h1><p>Nieoficjalny kontroler Linux dla urządzeń Sony INZONE</p></div></div>
-    <div class="actions"><button class="primary" onclick={() => refreshDevices()} disabled={loading}>Skanuj ponownie</button><button onclick={() => refreshState(false)} disabled={loading || devices.length === 0}>Odśwież stan</button></div>
+    <div class="brand"><img src="/inzone-assets/resources/app_notify_icon.png" alt="" /><div><h1>LINZONE Hub</h1><p>{t('Unofficial Linux controller for INZONE headset features')}</p></div></div>
+    <div class="actions">
+      <label class="language-select"><span>{t('語言')}</span><select bind:value={language} onchange={changeLanguage} aria-label={t('語言')}><option value="zh-TW">繁體中文</option><option value="en">English</option><option value="pl">Polski</option></select></label>
+      <button class="primary" onclick={refreshDevices} disabled={loading}>{t('重新掃描')}</button><button onclick={() => refreshState()} disabled={loading || devices.length === 0}>{t('刷新狀態')}</button>
+    </div>
   </section>
 
-  {#if error}<div class="banner error">{error}</div>{:else}<div class="banner">{message}</div>{/if}
+  {#if error}<div class="banner error">{error}</div>{:else}<div class="banner">{messageText()}</div>{/if}
   {#if hasPermissionWarning(deviceState)}
     <div class="banner warning">
-      <span>Wykryto brak uprawnień do hidraw — część funkcji sterowania nie może otworzyć urządzenia.</span>
-      <button onclick={repairUdevPermissions} disabled={loading}>Napraw uprawnienia udev</button>
+      <span>{t('偵測到 hidraw 權限不足，部分控制功能無法開啟裝置。')}</span>
+      <button onclick={repairUdevPermissions} disabled={loading}>{t('修復 udev 權限')}</button>
     </div>
   {/if}
 
   <div class="layout">
     <aside class="sidebar">
-      <div class="panel-title"><h2>Urządzenia</h2><span>{devices.length}</span></div>
+      <div class="panel-title"><h2>{t('裝置')}</h2><span>{devices.length}</span></div>
       {#each devices as device}
         <button class:active={selectedIndex === device.index} class="device-card" onclick={() => selectDevice(device.index)}>
-          <img src={deviceIcon(device)} alt="" /><span><strong>{device.model}</strong><small>{device.product || 'Urządzenie INZONE'}</small></span>
+          <img src={deviceIcon(device)} alt="" /><span><strong>{device.model}</strong><small>{device.product || 'INZONE device'}</small></span>
         </button>
-      {:else}<p class="muted">Brak wykrytych urządzeń.</p>{/each}
-      <div class="mini-status"><b>{activeDevice()?.model ?? 'Brak urządzenia'}</b><span>{batterySummary(deviceState)}</span></div>
+      {:else}<p class="muted">{t('沒有耳機/耳塞。')}</p>{/each}
+      <div class="mini-status"><b>{activeDevice()?.model ?? t('No device')}</b><span>{batterySummary(deviceState)}</span></div>
     </aside>
 
     <section class="workspace">
-      <nav class="tabs">{#each tabs as tab}<button class:active={activeTab === tab.id} onclick={() => (activeTab = tab.id)}>{tab.label}</button>{/each}</nav>
+      <nav class="tabs">{#each tabs as tab}<button class:active={activeTab === tab} onclick={() => (activeTab = tab)}>{t(tab)}</button>{/each}</nav>
 
       {#if activeTab === 'Live'}
         <article class="panel hero-device">
           <img src={activeDevice() ? deviceIcon(activeDevice()!) : '/inzone-assets/raw/resources/menu_headset.png'} alt="" />
-          <div><h2>{activeDevice()?.model ?? 'Urządzenie INZONE'}</h2><p>{deviceState?.device.product || 'Połączono'}</p></div>
+          <div><h2>{activeDevice()?.model ?? 'INZONE device'}</h2><p>{deviceState?.device.product || t('已連線')}</p></div>
           <div class="state-pills">
             <span>{batterySummary(deviceState)}</span>
             {#if isMouseDevice(activeDevice())}
-              <span>Profil {deviceState?.mouse?.currentProfile || 'N/A'}</span><span>DPI {deviceState?.mouse?.dpi || 'N/A'}</span><span>{deviceState?.mouse?.reportRateHz || 'N/A'} Hz</span>
+              <span>{t('Profile')} {deviceState?.mouse?.currentProfile || t('N/A')}</span><span>{t('DPI')} {deviceState?.mouse?.dpi || t('N/A')}</span><span>{deviceState?.mouse?.reportRateHz || t('N/A')} Hz</span>
             {:else}
-              <span>BT {stateText(deviceState?.btStatus)}</span><span>Mix {stateText(deviceState?.gameChatMix)}</span><span>Sidetone {percentText(deviceState?.sidetone?.percent)}</span>
+              <span>{t('BT')} {stateText(deviceState?.btStatus)}</span><span>{t('Mix')} {stateText(deviceState?.gameChatMix)}</span><span>{t('Sidetone')} {percentText(deviceState?.sidetone?.percent)}</span>
             {/if}
           </div>
         </article>
 
         {#if isMouseDevice(activeDevice())}
           <article class="panel controls">
-            <div class="panel-title"><h2>Sterowanie Mouse-A</h2><span>Protocol A</span></div>
+            <div class="panel-title"><h2>{t('Mouse-A 控制')}</h2><span>{t('Protocol A')}</span></div>
             <div class="control-grid live-only">
-              <label>Profil <b>{mouseProfile}</b><input type="range" min="1" max="4" step="1" bind:value={mouseProfile} oninput={(event) => { const value = inputNumber(event); mouseProfile = value; liveApply('mouseProfile', 'Profil myszy', () => Service.SetMouseProfile(selectedIndex, value)); }} /></label>
-              <label>DPI <b>{mouseDpi}</b><input type="range" min="50" max="30000" step="50" bind:value={mouseDpi} oninput={(event) => { const value = inputNumber(event); mouseDpi = value; liveApply('mouseDPI', 'DPI myszy', () => Service.SetMouseDPI(selectedIndex, value)); }} /></label>
-              <label>Częstotliwość (Polling rate) <select bind:value={mouseReportRate} onchange={() => applyControl('Częstotliwość raportowania', () => Service.SetMouseReportRate(selectedIndex, Number(mouseReportRate)))}>{#each reportRates as hz}<option value={hz}>{hz} Hz</option>{/each}</select></label>
-              <label>LOD <select bind:value={mouseLod} onchange={() => applyControl('LOD myszy', () => Service.SetMouseLOD(selectedIndex, Number(mouseLod)))}><option value={0}>0.7 mm</option><option value={1}>1.0 mm</option><option value={2}>2.0 mm</option></select></label>
-              <label>Jasność LED <b>{mouseBrightness}</b><input type="range" min="0" max="255" bind:value={mouseBrightness} oninput={(event) => { mouseBrightness = inputNumber(event); applyMouseLEDLive(); }} /></label>
-              <label>Czerwony <b>{mouseRed}</b><input type="range" min="0" max="255" bind:value={mouseRed} oninput={(event) => { mouseRed = inputNumber(event); applyMouseLEDLive(); }} /></label>
-              <label>Zielony <b>{mouseGreen}</b><input type="range" min="0" max="255" bind:value={mouseGreen} oninput={(event) => { mouseGreen = inputNumber(event); applyMouseLEDLive(); }} /></label>
-              <label>Niebieski <b>{mouseBlue}</b><input type="range" min="0" max="255" bind:value={mouseBlue} oninput={(event) => { mouseBlue = inputNumber(event); applyMouseLEDLive(); }} /></label>
-              <label class="check"><input type="checkbox" bind:checked={mouseMotionSync} onchange={() => applyControl('Motion Sync', () => Service.SetMouseMotionSync(selectedIndex, mouseMotionSync))} /> Motion Sync</label>
-              <label class="check"><input type="checkbox" bind:checked={mouseSensorSnap} onchange={() => applyControl('Angle snapping', () => Service.SetMouseSensorSnap(selectedIndex, mouseSensorSnap))} /> Angle snapping</label>
+              <label>{t('Profile')} <b>{mouseProfile}</b><input type="range" min="1" max="4" step="1" bind:value={mouseProfile} oninput={(event) => { const value = inputNumber(event); mouseProfile = value; liveApply('mouseProfile', 'Mouse profile', () => Service.SetMouseProfile(selectedIndex, value)); }} /></label>
+              <label>{t('DPI')} <b>{mouseDpi}</b><input type="range" min="50" max="30000" step="50" bind:value={mouseDpi} oninput={(event) => { const value = inputNumber(event); mouseDpi = value; liveApply('mouseDPI', 'Mouse DPI', () => Service.SetMouseDPI(selectedIndex, value)); }} /></label>
+              <label>{t('Polling rate')} <select bind:value={mouseReportRate} onchange={() => applyControl('Mouse report rate', () => Service.SetMouseReportRate(selectedIndex, Number(mouseReportRate)))}>{#each reportRates as hz}<option value={hz}>{hz} Hz</option>{/each}</select></label>
+              <label>{t('LOD')} <select bind:value={mouseLod} onchange={() => applyControl('Mouse LOD', () => Service.SetMouseLOD(selectedIndex, Number(mouseLod)))}><option value={0}>0.7 mm</option><option value={1}>1.0 mm</option><option value={2}>2.0 mm</option></select></label>
+              <label>{t('LED brightness')} <b>{mouseBrightness}</b><input type="range" min="0" max="255" bind:value={mouseBrightness} oninput={(event) => { mouseBrightness = inputNumber(event); applyMouseLEDLive(); }} /></label>
+              <label>{t('Red')} <b>{mouseRed}</b><input type="range" min="0" max="255" bind:value={mouseRed} oninput={(event) => { mouseRed = inputNumber(event); applyMouseLEDLive(); }} /></label>
+              <label>{t('Green')} <b>{mouseGreen}</b><input type="range" min="0" max="255" bind:value={mouseGreen} oninput={(event) => { mouseGreen = inputNumber(event); applyMouseLEDLive(); }} /></label>
+              <label>{t('Blue')} <b>{mouseBlue}</b><input type="range" min="0" max="255" bind:value={mouseBlue} oninput={(event) => { mouseBlue = inputNumber(event); applyMouseLEDLive(); }} /></label>
+              <label class="check"><input type="checkbox" bind:checked={mouseMotionSync} onchange={() => applyControl('Mouse motion sync', () => Service.SetMouseMotionSync(selectedIndex, mouseMotionSync))} /> {t('Motion Sync')}</label>
+              <label class="check"><input type="checkbox" bind:checked={mouseSensorSnap} onchange={() => applyControl('Mouse angle snapping', () => Service.SetMouseSensorSnap(selectedIndex, mouseSensorSnap))} /> {t('Angle snapping')}</label>
             </div>
-            <div class="button-row"><button class="primary" onclick={() => applyControl('Zapis profilu Mouse-A', () => Service.SaveMouseToProfile(selectedIndex))}>Zapisz profil w urządzeniu</button><button onclick={() => applyControl('Reset Mouse-A', () => Service.ResetMouseToDefault(selectedIndex))}>Przywróć domyślne</button></div>
+            <div class="button-row"><button class="primary" onclick={() => applyControl('Save Mouse-A profile', () => Service.SaveMouseToProfile(selectedIndex))}>{t('寫入裝置 Profile')}</button><button onclick={() => applyControl('Reset Mouse-A defaults', () => Service.ResetMouseToDefault(selectedIndex))}>{t('恢復預設')}</button></div>
           </article>
         {:else}
           <article class="panel controls">
-            <div class="panel-title"><h2>Sterowanie dźwiękiem</h2><span>Na żywo</span></div>
+            <div class="panel-title"><h2>{t('音訊控制')}</h2><span>{t('即時套用')}</span></div>
             <div class="control-grid live-only">
-              <label>Głośność słuchawek <b>{headphoneVolume}{headphoneVolumeUnit()}</b><input type="range" min="0" max={headphoneVolumeMax()} bind:value={headphoneVolume} oninput={(event) => { const value = inputNumber(event); headphoneVolume = value; liveApply('headphoneVolume', 'Głośność słuchawek', () => Service.SetHeadphoneVolume(selectedIndex, value)); }} /></label>
-              <label>Głośność mikrofonu <b>{micVolume}%</b><input type="range" min="0" max="100" bind:value={micVolume} oninput={(event) => { const value = inputNumber(event); micVolume = value; liveApply('micVolume', 'Głośność mikrofonu', () => Service.SetMicVolume(selectedIndex, value)); }} /></label>
-              <label>Sidetone (odsłuch) <b>{sidetone}%</b><input type="range" min="0" max="100" bind:value={sidetone} oninput={(event) => { const value = inputNumber(event); sidetone = value; liveApply('sidetone', 'Sidetone', () => Service.SetSidetone(selectedIndex, value)); }} /></label>
-              <label>Balans Gra / Czat <b>{gameChatMix}%</b><input type="range" min="0" max="100" bind:value={gameChatMix} oninput={(event) => { const value = inputNumber(event); gameChatMix = value; liveApply('gameChatMix', 'Balans Gra / Czat', () => Service.SetGameChatMix(selectedIndex, value)); }} /></label>
+              <label>{t('耳機音量')} <b>{headphoneVolume}{headphoneVolumeUnit()}</b><input type="range" min="0" max={headphoneVolumeMax()} bind:value={headphoneVolume} oninput={(event) => { const value = inputNumber(event); headphoneVolume = value; liveApply('headphoneVolume', '耳機音量', () => Service.SetHeadphoneVolume(selectedIndex, value)); }} /></label>
+              <label>{t('麥克風音量')} <b>{micVolume}%</b><input type="range" min="0" max="100" bind:value={micVolume} oninput={(event) => { const value = inputNumber(event); micVolume = value; liveApply('micVolume', '麥克風音量', () => Service.SetMicVolume(selectedIndex, value)); }} /></label>
+              <label>{t('Sidetone')} <b>{sidetone}%</b><input type="range" min="0" max="100" bind:value={sidetone} oninput={(event) => { const value = inputNumber(event); sidetone = value; liveApply('sidetone', 'Sidetone', () => Service.SetSidetone(selectedIndex, value)); }} /></label>
+              <label>{t('Game / Chat mix')} <b>{gameChatMix}%</b><input type="range" min="0" max="100" bind:value={gameChatMix} oninput={(event) => { const value = inputNumber(event); gameChatMix = value; liveApply('gameChatMix', 'Game / Chat mix', () => Service.SetGameChatMix(selectedIndex, value)); }} /></label>
             </div>
           </article>
 
           <article class="panel">
-            <div class="panel-title"><h2>Redukcja hałasu / Ambient</h2><span>Dźwięk otoczenia</span></div>
+            <div class="panel-title"><h2>{t('Noise Canceling / Ambient')}</h2><span>{t('環境音控制')}</span></div>
             <div class="row four">
-              <label>Tryb<select bind:value={ambientMode} onchange={applyAmbientLive}><option value={0}>Wyłączony</option><option value={1}>Redukcja hałasu (ANC)</option><option value={2}>Ambient (otoczenie)</option><option value={3}>Własny</option></select></label>
-              <label>Poziom Ambient <b>{ambientLevel}%</b><input type="range" min="0" max="100" bind:value={ambientLevel} oninput={(event) => { ambientLevel = inputNumber(event); applyAmbientLive(); }} /></label>
-              <label class="check"><input type="checkbox" bind:checked={voiceFocus} onchange={applyAmbientLive} /> Skupienie na głosie (Voice focus)</label>
+              <label>{t('模式')}<select bind:value={ambientMode} onchange={applyAmbientLive}><option value={0}>{t('Off')}</option><option value={1}>{t('Noise canceling')}</option><option value={2}>{t('Ambient')}</option><option value={3}>{t('Custom')}</option></select></label>
+              <label>{t('Ambient level')} <b>{ambientLevel}%</b><input type="range" min="0" max="100" bind:value={ambientLevel} oninput={(event) => { ambientLevel = inputNumber(event); applyAmbientLive(); }} /></label>
+              <label class="check"><input type="checkbox" bind:checked={voiceFocus} onchange={applyAmbientLive} /> {t('Voice focus')}</label>
             </div>
           </article>
         {/if}
@@ -460,33 +478,33 @@
       {#if activeTab === 'Profiles'}
         {#if isMouseDevice(activeDevice())}
           <article class="panel">
-            <div class="panel-title"><h2>Profil Mouse-A</h2><span>Pamięć urządzenia</span></div>
-            <div class="row three"><label>Aktywny profil<select bind:value={mouseProfile} onchange={() => applyControl('Profil myszy', () => Service.SetMouseProfile(selectedIndex, Number(mouseProfile)))}><option value={1}>Profil 1</option><option value={2}>Profil 2</option><option value={3}>Profil 3</option><option value={4}>Profil 4</option></select></label><button class="primary" onclick={() => applyControl('Zapis profilu Mouse-A', () => Service.SaveMouseToProfile(selectedIndex))}>Zapisz bieżące ustawienia</button><button onclick={() => applyControl('Reset Mouse-A', () => Service.ResetMouseToDefault(selectedIndex))}>Przywróć domyślne</button></div>
-            <p class="muted">Zapis do profilu zapisuje bieżące DPI, częstotliwość raportowania, LOD, LED, Motion Sync, Angle snapping oraz mapowanie przycisków w pamięci myszy.</p>
+            <div class="panel-title"><h2>{t('Mouse-A profile')}</h2><span>{t('裝置內設定')}</span></div>
+            <div class="row three"><label>{t('Current profile')}<select bind:value={mouseProfile} onchange={() => applyControl('Mouse profile', () => Service.SetMouseProfile(selectedIndex, Number(mouseProfile)))}><option value={1}>{t('Profile')} 1</option><option value={2}>{t('Profile')} 2</option><option value={3}>{t('Profile')} 3</option><option value={4}>{t('Profile')} 4</option></select></label><button class="primary" onclick={() => applyControl('Save Mouse-A profile', () => Service.SaveMouseToProfile(selectedIndex))}>{t('寫入目前設定')}</button><button onclick={() => applyControl('Reset Mouse-A defaults', () => Service.ResetMouseToDefault(selectedIndex))}>{t('恢復預設')}</button></div>
+            <p class="muted">{t('Save to profile 會把目前 DPI、Polling rate、LOD、LED、Motion Sync、Angle snapping 與按鍵配置寫進目前的滑鼠 profile。Profile 名稱封包文件不完整，未在 GUI 中猜測實作。')}</p>
           </article>
         {:else}
           <article class="panel">
-            <div class="panel-title"><h2>Profile / 10-pasmowy EQ</h2><span>Ustawienia</span></div>
-            <div class="row four"><input bind:value={profileName} aria-label="nazwa profilu" /><select bind:value={selectedPreset}>{#each eqPresets as preset}<option>{preset}</option>{/each}</select><select bind:value={selectedAxis}>{#each eqAxes as axis}<option>{axis}</option>{/each}</select><button class="primary" onclick={saveProfile}>Zapisz</button></div>
+            <div class="panel-title"><h2>{t('Profiles / 10-band EQ')}</h2><span>{t('設定檔')}</span></div>
+            <div class="row four"><input bind:value={profileName} aria-label={t('profile name')} /><select bind:value={selectedPreset}>{#each eqPresets as preset}<option>{t(preset)}</option>{/each}</select><select bind:value={selectedAxis}>{#each eqAxes as axis}<option>{t(axis)}</option>{/each}</select><button class="primary" onclick={saveProfile}>{t('儲存')}</button></div>
             <div class="eq-grid">{#each eqBands as band, index}<label><span>{band}Hz</span><input type="range" min="-10" max="10" bind:value={eqValues[index]} /><b>{eqValues[index]} dB</b></label>{/each}</div>
-            <div class="profile-list">{#each profiles as profile}<button onclick={() => loadProfile(profile)}><strong>{profile.name}</strong><span>{profile.preset} · {profile.axis}</span></button>{/each}<button onclick={exportProfiles}>Eksportuj JSON</button></div>
+            <div class="profile-list">{#each profiles as profile}<button onclick={() => loadProfile(profile)}><strong>{profile.name}</strong><span>{t(profile.preset)} · {t(profile.axis)}</span></button>{/each}<button onclick={exportProfiles}>{t('匯出 JSON')}</button></div>
           </article>
         {/if}
       {/if}
 
       {#if activeTab === 'Bluetooth'}
         {#if isMouseDevice(activeDevice())}
-          <article class="panel"><div class="panel-title"><h2>Ustawienia Bluetooth</h2><span>Nie dotyczy</span></div><p class="muted">Mouse-A nie obsługuje ustawień Bluetooth ani audio — użyj zakładek Na żywo, Profile lub Przyciski.</p></article>
+          <article class="panel"><div class="panel-title"><h2>{t('Bluetooth controls')}</h2><span>{t('不適用')}</span></div><p class="muted">{t('Mouse-A 目前沒有 Bluetooth/音訊連線控制，請使用 Live、Profiles、Buttons 分頁。')}</p></article>
         {:else}
           <article class="panel">
-            <div class="panel-title"><h2>Ustawienia Bluetooth</h2><span>Połączenie</span></div>
+            <div class="panel-title"><h2>{t('Bluetooth controls')}</h2><span>{t('連線設定')}</span></div>
             <div class="row four">
-              <label>Priorytet dźwięku<select bind:value={btQuality}><option value={0}>Standardowy</option><option value={1}>Jakość dźwięku</option><option value={2}>Stabilne połączenie</option></select></label>
-              <label>BT przy starcie<select bind:value={btStartup}><option value={0}>Wyłączony</option><option value={1}>Ostatni stan</option><option value={2}>Włączony</option></select></label>
-              <label>Automatyczne wyłączanie<select bind:value={autoPowerOff}>{#each autoPower as minutes}<option value={minutes}>{minutes === 0 ? 'Nigdy' : `${minutes} min`}</option>{/each}</select></label>
-              <label>Tryb połączenia<select bind:value={connectionMode}><option value={0}>PC / USB</option><option value={1}>Bluetooth</option><option value={2}>Auto</option><option value={3}>Podwójny (Dual)</option></select></label>
+              <label>{t('音質優先')}<select bind:value={btQuality}><option value={0}>{t('Standard')}</option><option value={1}>{t('Sound quality')}</option><option value={2}>{t('Stable connection')}</option></select></label>
+              <label>{t('BT startup')}<select bind:value={btStartup}><option value={0}>{t('Off')}</option><option value={1}>{t('Last state')}</option><option value={2}>{t('On')}</option></select></label>
+              <label>{t('Auto power off')}<select bind:value={autoPowerOff}>{#each autoPower as minutes}<option value={minutes}>{minutes === 0 ? t('Never') : `${minutes} ${t('min')}`}</option>{/each}</select></label>
+              <label>{t('Connection mode')}<select bind:value={connectionMode}><option value={0}>{t('PC / USB')}</option><option value={1}>Bluetooth</option><option value={2}>{t('Auto')}</option><option value={3}>{t('Dual')}</option></select></label>
             </div>
-            <div class="button-row"><button onclick={() => applyControl('Jakość dźwięku BT', () => Service.SetBTSoundQuality(selectedIndex, btQuality))}>Zastosuj jakość</button><button onclick={() => applyControl('Start BT', () => Service.SetBTStartupMode(selectedIndex, btStartup))}>Zastosuj start BT</button><button onclick={() => applyControl('Auto-wyłączanie', () => Service.SetAutoPowerOff(selectedIndex, autoPowerOff))}>Zastosuj auto-wył.</button><button onclick={() => applyControl('Tryb połączenia', () => Service.SetConnectionDestinationMode(selectedIndex, connectionMode))}>Zastosuj tryb</button></div>
+            <div class="button-row"><button onclick={() => applyControl('BT sound quality', () => Service.SetBTSoundQuality(selectedIndex, btQuality))}>{t('套用音質')}</button><button onclick={() => applyControl('BT startup', () => Service.SetBTStartupMode(selectedIndex, btStartup))}>{t('套用啟動')}</button><button onclick={() => applyControl('Auto power off', () => Service.SetAutoPowerOff(selectedIndex, autoPowerOff))}>{t('套用自動關機')}</button><button onclick={() => applyControl('Connection mode', () => Service.SetConnectionDestinationMode(selectedIndex, connectionMode))}>{t('套用連線')}</button></div>
           </article>
         {/if}
       {/if}
@@ -494,47 +512,47 @@
       {#if activeTab === 'Buttons'}
         {#if isMouseDevice(activeDevice())}
           <article class="panel">
-            <div class="panel-title"><h2>Przyciski Mouse-A</h2><span>Mapowanie 5 przycisków</span></div>
+            <div class="panel-title"><h2>{t('Mouse-A buttons')}</h2><span>{t('5-button remap')}</span></div>
             <div class="profile-list">
               {#each deviceState?.mouse?.buttons ?? [] as button}
                 <button onclick={() => syncMouseButtonEditor(button)}><strong>{mouseButtonName(button.buttonIndex)}</strong><span>{mouseTypeDefText(button.typeDef)} · {mouseKeyText(button)}</span></button>
               {:else}
-                <p class="muted">Nie odczytano jeszcze mapowania przycisków — kliknij Odśwież stan.</p>
+                <p class="muted">{t('尚未讀到按鍵配置，請刷新狀態。')}</p>
               {/each}
             </div>
             <div class="row four">
-              <label>Przycisk<select bind:value={mouseButtonIndex}>{#each mouseButtons as button}<option value={button[0]}>{button[1]}</option>{/each}</select></label>
-              <label>Preset<select bind:value={mouseButtonPreset} onchange={() => applyMousePreset(mouseButtonPreset)}>{#each mousePresets as preset}<option value={preset.label}>{preset.name}</option>{/each}<option value="Custom">Własny</option></select></label>
-              <label>Typ<select bind:value={mouseButtonTypeDef}>{#each mouseTypeDefs as item}<option value={item[0]}>{item[1]}</option>{/each}</select></label>
-              <label>Typ klawisza<select bind:value={mouseButtonKeyType}>{#each mouseKeyTypes as item}<option value={item[0]}>{item[1]}</option>{/each}</select></label>
+              <label>{t('Button')}<select bind:value={mouseButtonIndex}>{#each mouseButtons as button}<option value={button[0]}>{t(button[1])}</option>{/each}</select></label>
+              <label>{t('Preset')}<select bind:value={mouseButtonPreset} onchange={() => applyMousePreset(mouseButtonPreset)}>{#each mousePresets as preset}<option value={preset.label}>{t(preset.label)}</option>{/each}<option value="Custom">{t('Custom')}</option></select></label>
+              <label>{t('Type')}<select bind:value={mouseButtonTypeDef}>{#each mouseTypeDefs as item}<option value={item[0]}>{t(item[1])}</option>{/each}</select></label>
+              <label>{t('Key type')}<select bind:value={mouseButtonKeyType}>{#each mouseKeyTypes as item}<option value={item[0]}>{t(item[1])}</option>{/each}</select></label>
             </div>
-            <div class="row three"><label>Kod klawisza 1<input type="number" min="0" max="255" bind:value={mouseButtonKeyCode1} /></label><label>Kod klawisza 2 / modyfikator<input type="number" min="0" max="255" bind:value={mouseButtonKeyCode2} /></label><button class="primary" onclick={applyMouseButton}>Zastosuj przycisk</button></div>
-            <p class="muted">Dla klawiatury ustaw Typ klawisza=Klawiatura, Kod klawisza 1=HID keycode, Kod klawisza 2=maska modyfikatora (LCtrl=1, LShift=2, LAlt=4, LWin=8, RCtrl=16, RShift=32, RAlt=64, RWin=128).</p>
+            <div class="row three"><label>{t('Key code 1')}<input type="number" min="0" max="255" bind:value={mouseButtonKeyCode1} /></label><label>{t('Key code 2 / modifier')}<input type="number" min="0" max="255" bind:value={mouseButtonKeyCode2} /></label><button class="primary" onclick={applyMouseButton}>{t('套用按鍵')}</button></div>
+            <p class="muted">{t('Keyboard remap 可用 Key type=Keyboard、Key code 1=HID keycode、Key code 2=modifier bitmask。Modifier: LCtrl=1, LShift=2, LAlt=4, LWin=8, RCtrl=16, RShift=32, RAlt=64, RWin=128。')}</p>
           </article>
         {:else}
           <article class="panel">
-            <div class="panel-title"><h2>Przypisanie dotyku / przycisków</h2><span>Funkcje przycisków</span></div>
-            <div class="row three"><label>Przycisk (slot)<input type="number" min="0" max="15" bind:value={assignSlot} /></label><label>Funkcja<select bind:value={assignAction}>{#each touchActions as action}<option value={action[1]}>{action[0]}</option>{/each}</select></label><button class="primary" onclick={() => applyControl('Przypisanie przycisku', () => Service.SetAssignableAction(selectedIndex, assignSlot, assignAction))}>Przypisz</button></div>
+            <div class="panel-title"><h2>{t('Touch / button assignment')}</h2><span>{t('按鍵功能')}</span></div>
+            <div class="row three"><label>{t('按鍵')}<input type="number" min="0" max="15" bind:value={assignSlot} /></label><label>{t('功能')}<select bind:value={assignAction}>{#each touchActions as action}<option value={action[1]}>{t(action[0])}</option>{/each}</select></label><button class="primary" onclick={() => applyControl('Assignable action', () => Service.SetAssignableAction(selectedIndex, assignSlot, assignAction))}>{t('指派')}</button></div>
           </article>
         {/if}
       {/if}
 
       {#if activeTab === 'Spatial'}
         {#if isMouseDevice(activeDevice())}
-          <article class="panel"><div class="panel-title"><h2>HRTF / 360 Spatial</h2><span>Nie dotyczy</span></div><p class="muted">Mouse-A nie obsługuje dźwięku przestrzennego.</p></article>
+          <article class="panel"><div class="panel-title"><h2>{t('HRTF / 360 Spatial')}</h2><span>{t('不適用')}</span></div><p class="muted">{t('Mouse-A 不支援耳機空間音訊控制。')}</p></article>
         {:else}
           <article class="panel spatial">
             <img src="/inzone-assets/raw/resources/surround_010_on.png" alt="" />
-            <div><h2>HRTF / 360 Spatial</h2><p>Dźwięk przestrzenny 360 / Surround</p><label class="check"><input type="checkbox" bind:checked={surroundEnabled} /> Surround włączony</label><button class="primary" onclick={applySpatial}>Zastosuj Surround</button></div>
+            <div><h2>{t('HRTF / 360 Spatial')}</h2><p>{t('360 Spatial / Surround')}</p><label class="check"><input type="checkbox" bind:checked={surroundEnabled} /> {t('Surround enabled')}</label><button class="primary" onclick={applySpatial}>{t('套用 Surround')}</button></div>
           </article>
         {/if}
       {/if}
 
-      {#if activeTab === notificationText.settings}
+      {#if activeTab === 'Settings'}
         <article class="panel">
-          <div class="panel-title"><h2>{notificationText.notifications}</h2><span>{notificationText.desktop}</span></div>
-          <label class="check"><input type="checkbox" bind:checked={batteryNotificationsEnabled} onchange={() => localStorage.setItem('linzone.battery-notifications', String(batteryNotificationsEnabled))} /> {notificationText.option}</label>
-          <p class="muted">{notificationText.description}</p>
+          <div class="panel-title"><h2>{t('Notifications')}</h2><span>{t('Desktop')}</span></div>
+          <label class="check"><input type="checkbox" bind:checked={batteryNotificationsEnabled} onchange={() => localStorage.setItem('linzone.battery-notifications', String(batteryNotificationsEnabled))} /> {t('Low-battery notifications')}</label>
+          <p class="muted">{t('Notify when a headset or either earbud reaches 50%, 25%, or 10% battery. Uses Freedesktop Notifications (KDE Plasma and other compatible Linux desktops); the charging case is excluded.')}</p>
         </article>
       {/if}
     </section>
