@@ -84,6 +84,7 @@
   let profileName = $state(t('Default headset profile')), selectedPreset = $state('FLAT'), selectedAxis = $state('STANDARD'), eqValues = $state(eqBands.map(() => 0));
   let profiles: Profile[] = $state([{ id: 1, name: t('Default headset profile'), preset: 'FLAT', axis: 'STANDARD', eq: eqBands.map(() => 0), controls: {} }]);
   let batteryNotificationsEnabled = $state(localStorage.getItem('linzone.battery-notifications') !== 'false');
+  let sendingTestNotification = $state(false);
   let batteryObservations: Record<string, number> = loadBatteryObservations();
   let batteryPollInProgress = false;
   let liveTimers: Record<string, number> = {};
@@ -170,6 +171,26 @@
       error = `${t('Battery notification check failed')}: ${String(err)}`;
     } finally {
       batteryPollInProgress = false;
+    }
+  }
+
+  async function sendTestNotification() {
+    sendingTestNotification = true;
+    error = '';
+    try {
+      await NotificationService.SendNotification({
+        id: `notification-test-${Date.now()}`,
+        title: t('Test notification'),
+        subtitle: '',
+        body: t('This is a test notification from LINZONE Hub.'),
+        categoryId: '',
+        data: {},
+      });
+      setMessage('Test notification sent');
+    } catch (err) {
+      error = `${t('Test notification failed')}: ${String(err)}`;
+    } finally {
+      sendingTestNotification = false;
     }
   }
 
@@ -553,6 +574,7 @@
           <div class="panel-title"><h2>{t('Notifications')}</h2><span>{t('Desktop')}</span></div>
           <label class="check"><input type="checkbox" bind:checked={batteryNotificationsEnabled} onchange={() => localStorage.setItem('linzone.battery-notifications', String(batteryNotificationsEnabled))} /> {t('Low-battery notifications')}</label>
           <p class="muted">{t('Notify when a headset or either earbud reaches 50%, 25%, or 10% battery. Uses Freedesktop Notifications (KDE Plasma and other compatible Linux desktops); the charging case is excluded.')}</p>
+          <button class="primary" onclick={sendTestNotification} disabled={sendingTestNotification}>{t(sendingTestNotification ? 'Sending test notification' : 'Send test notification')}</button>
         </article>
       {/if}
     </section>
