@@ -152,12 +152,12 @@
       for (const device of connectedDevices) {
         if (!device.isBuds && device.kind !== 'headset') continue;
         try {
-          const state = await Service.GetDeviceState(device.index);
-          if (!state) continue;
+          const snap = await Service.GetBatterySnapshot(device.index);
+          if (!snap?.Connected) continue;
 
           const cells = device.isBuds
-            ? [['left', 'Left earbud', state.battery.left], ['right', 'Right earbud', state.battery.right]] as const
-            : [['headset', 'Headset', state.battery.headset]] as const;
+            ? [['left', 'Left earbud', snap.Battery.left], ['right', 'Right earbud', snap.Battery.right]] as const
+            : [['headset', 'Headset', snap.Battery.headset]] as const;
           for (const [side, label, cell] of cells) {
             if (!cell || cell.percent < 0 || cell.percent > 100) continue;
             const observationKey = `${device.serial || device.path}:${side}`;
