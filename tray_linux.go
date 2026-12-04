@@ -9,6 +9,7 @@ import (
 	_ "image/png"
 	"log"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -71,11 +72,116 @@ type dbusMenuEvent struct {
 	V3 uint32
 }
 
+type trayStrings struct {
+	readingStatus       string
+	readingTooltip      string
+	noDeviceTitle       string
+	noDeviceDesc        string
+	noDeviceMenu        string
+	leftShort           string
+	rightShort          string
+	caseShort           string
+	leftLabel           string
+	rightLabel          string
+	caseLabel           string
+	batteryLabel        string
+	sleepingDesc        string
+	sleepingShort       string
+	cachedNote          string
+	noReadShort         string
+	noHeadsetReplyDesc  string
+	toggleWindowLabel   string
+	refreshBatteryLabel string
+	quitLabel           string
+}
+
+func detectTrayStrings() trayStrings {
+	locale := ""
+	for _, env := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
+		if v := strings.TrimSpace(os.Getenv(env)); v != "" {
+			locale = strings.ToLower(v)
+			break
+		}
+	}
+	switch {
+	case strings.HasPrefix(locale, "pl"):
+		return trayStrings{
+			readingStatus:       "Bateria: odczytywanie...",
+			readingTooltip:      "Odczytywanie stanu baterii...",
+			noDeviceTitle:       "LINZONE Hub — brak urządzenia",
+			noDeviceDesc:        "Nie wykryto podłączonych słuchawek INZONE.",
+			noDeviceMenu:        "Brak podłączonego urządzenia",
+			leftShort:           "L",
+			rightShort:          "P",
+			caseShort:           "Etui",
+			leftLabel:           "Lewa",
+			rightLabel:          "Prawa",
+			caseLabel:           "Etui",
+			batteryLabel:        "Bateria",
+			sleepingDesc:        "Słuchawki uśpione lub poza zasięgiem dongla.",
+			sleepingShort:       "brak odczytu (uśpione)",
+			cachedNote:          "\n(ostatni znany odczyt z jądra)",
+			noReadShort:         "brak odczytu",
+			noHeadsetReplyDesc:  "Brak odpowiedzi baterii z urządzenia.",
+			toggleWindowLabel:   "Pokaż / Ukryj okno",
+			refreshBatteryLabel: "Odśwież baterię",
+			quitLabel:           "Zakończ",
+		}
+	case strings.HasPrefix(locale, "zh"):
+		return trayStrings{
+			readingStatus:       "電量：讀取中...",
+			readingTooltip:      "正在讀取電池狀態...",
+			noDeviceTitle:       "LINZONE Hub — 未連接裝置",
+			noDeviceDesc:        "未偵測到支援的 INZONE 裝置。",
+			noDeviceMenu:        "未連接裝置",
+			leftShort:           "L",
+			rightShort:          "R",
+			caseShort:           "充電盒",
+			leftLabel:           "左耳",
+			rightLabel:          "右耳",
+			caseLabel:           "充電盒",
+			batteryLabel:        "電量",
+			sleepingDesc:        "耳機已休眠或不在接收器範圍內。",
+			sleepingShort:       "無法讀取（休眠中）",
+			cachedNote:          "\n（核心快取的最後讀值）",
+			noReadShort:         "無法讀取",
+			noHeadsetReplyDesc:  "裝置未回傳電量資訊。",
+			toggleWindowLabel:   "顯示 / 隱藏視窗",
+			refreshBatteryLabel: "重新讀取電量",
+			quitLabel:           "結束",
+		}
+	default:
+		return trayStrings{
+			readingStatus:       "Battery: reading...",
+			readingTooltip:      "Reading battery status...",
+			noDeviceTitle:       "LINZONE Hub — no device",
+			noDeviceDesc:        "No connected Sony INZONE device detected.",
+			noDeviceMenu:        "No connected device",
+			leftShort:           "L",
+			rightShort:          "R",
+			caseShort:           "Case",
+			leftLabel:           "Left",
+			rightLabel:          "Right",
+			caseLabel:           "Case",
+			batteryLabel:        "Battery",
+			sleepingDesc:        "Earbuds are sleeping or out of dongle range.",
+			sleepingShort:       "unavailable (sleeping)",
+			cachedNote:          "\n(last known kernel reading)",
+			noReadShort:         "unavailable",
+			noHeadsetReplyDesc:  "No battery response from device.",
+			toggleWindowLabel:   "Show / Hide window",
+			refreshBatteryLabel: "Refresh battery",
+			quitLabel:           "Quit",
+		}
+	}
+}
+
 type linuxTray struct {
 	app     *application.App
 	window  *application.WebviewWindow
 	service *linzoneapp.Service
 	onQuit  func()
+	strings trayStrings
 
 	conn      *dbus.Conn
 	props     *prop.Properties
@@ -95,17 +201,19 @@ type linuxTray struct {
 }
 
 func startTray(app *application.App, window *application.WebviewWindow, service *linzoneapp.Service, iconPNG []byte, onQuit func()) *linuxTray {
+	strs := detectTrayStrings()
 	t := &linuxTray{
 		app:         app,
 		window:      window,
 		service:     service,
 		onQuit:      onQuit,
+		strings:     strs,
 		title:       "LINZONE Hub",
-		statusLabel: "Bateria: odczytywanie...",
+		statusLabel: strs.readingStatus,
 		tooltip: sniToolTip{
 			V1: []sniPX{},
 			V2: "LINZONE Hub",
-			V3: "Odczytywanie stanu baterii...",
+			V3: strs.readingTooltip,
 		},
 		menuRev:   1,
 		refreshCh: make(chan struct{}, 1),
@@ -364,7 +472,7 @@ func (t *linuxTray) refreshNow() {
 		return
 	}
 	snap := t.service.GetBatterySnapshot(0)
-	title, desc, menuLine := formatTrayBattery(snap)
+	title, desc, menuLine := formatTrayBattery(snap, t.strings)
 
 	t.mu.Lock()
 	changed := t.title != title || t.tooltip.V2 != title || t.tooltip.V3 != desc || t.statusLabel != menuLine
@@ -402,9 +510,9 @@ func (t *linuxTray) refreshNow() {
 	}
 }
 
-func formatTrayBattery(snap linzoneapp.BatterySnapshot) (title string, desc string, menuLine string) {
+func formatTrayBattery(snap linzoneapp.BatterySnapshot, strs trayStrings) (title string, desc string, menuLine string) {
 	if !snap.Connected {
-		return "LINZONE Hub — brak urządzenia", "Nie wykryto podłączonych słuchawek INZONE.", "Brak podłączonego urządzenia"
+		return strs.noDeviceTitle, strs.noDeviceDesc, strs.noDeviceMenu
 	}
 
 	formatCell := func(label string, cell *linzoneapp.BatteryCell) string {
@@ -418,30 +526,30 @@ func formatTrayBattery(snap linzoneapp.BatterySnapshot) (title string, desc stri
 	}
 
 	if snap.IsBuds {
-		shortLine := fmt.Sprintf("L %s · P %s · Etui %s",
-			formatCompactCell(snap.Battery.Left),
-			formatCompactCell(snap.Battery.Right),
-			formatCompactCell(snap.Battery.Case),
+		shortLine := fmt.Sprintf("%s %s · %s %s · %s %s",
+			strs.leftShort, formatCompactCell(snap.Battery.Left),
+			strs.rightShort, formatCompactCell(snap.Battery.Right),
+			strs.caseShort, formatCompactCell(snap.Battery.Case),
 		)
 		detail := fmt.Sprintf("%s  |  %s  |  %s",
-			formatCell("Lewa", snap.Battery.Left),
-			formatCell("Prawa", snap.Battery.Right),
-			formatCell("Etui", snap.Battery.Case),
+			formatCell(strs.leftLabel, snap.Battery.Left),
+			formatCell(strs.rightLabel, snap.Battery.Right),
+			formatCell(strs.caseLabel, snap.Battery.Case),
 		)
 		if snap.Battery.Left == nil && snap.Battery.Right == nil && snap.Battery.Case == nil {
-			detail = "Słuchawki uśpione lub poza zasięgiem dongla."
-			shortLine = "brak odczytu (uśpione)"
+			detail = strs.sleepingDesc
+			shortLine = strs.sleepingShort
 		} else if snap.Cached {
-			detail += "\n(ostatni znany odczyt z jądra)"
+			detail += strs.cachedNote
 		}
 		return fmt.Sprintf("%s — %s", snap.Model, shortLine), detail, fmt.Sprintf("%s: %s", snap.Model, shortLine)
 	}
 
 	if snap.Battery.Headset == nil {
-		return fmt.Sprintf("%s — brak odczytu", snap.Model), "Brak odpowiedzi baterii z urządzenia.", fmt.Sprintf("%s: brak odczytu", snap.Model)
+		return fmt.Sprintf("%s — %s", snap.Model, strs.noReadShort), strs.noHeadsetReplyDesc, fmt.Sprintf("%s: %s", snap.Model, strs.noReadShort)
 	}
 	shortLine := formatCompactCell(snap.Battery.Headset)
-	return fmt.Sprintf("%s — %s", snap.Model, shortLine), formatCell("Bateria", snap.Battery.Headset), fmt.Sprintf("%s: %s", snap.Model, shortLine)
+	return fmt.Sprintf("%s — %s", snap.Model, shortLine), formatCell(strs.batteryLabel, snap.Battery.Headset), fmt.Sprintf("%s: %s", snap.Model, shortLine)
 }
 
 func formatCompactCell(cell *linzoneapp.BatteryCell) string {
@@ -507,7 +615,7 @@ func (t *linuxTray) menuItemsLocked() []dbusMenuLayout {
 		{
 			V0: menuIDToggle,
 			V1: map[string]dbus.Variant{
-				"label":   dbus.MakeVariant("Pokaż / Ukryj okno"),
+				"label":   dbus.MakeVariant(t.strings.toggleWindowLabel),
 				"enabled": dbus.MakeVariant(true),
 				"visible": dbus.MakeVariant(true),
 			},
@@ -516,7 +624,7 @@ func (t *linuxTray) menuItemsLocked() []dbusMenuLayout {
 		{
 			V0: menuIDRefresh,
 			V1: map[string]dbus.Variant{
-				"label":   dbus.MakeVariant("Odśwież baterię"),
+				"label":   dbus.MakeVariant(t.strings.refreshBatteryLabel),
 				"enabled": dbus.MakeVariant(true),
 				"visible": dbus.MakeVariant(true),
 			},
@@ -533,7 +641,7 @@ func (t *linuxTray) menuItemsLocked() []dbusMenuLayout {
 		{
 			V0: menuIDQuit,
 			V1: map[string]dbus.Variant{
-				"label":   dbus.MakeVariant("Zakończ"),
+				"label":   dbus.MakeVariant(t.strings.quitLabel),
 				"enabled": dbus.MakeVariant(true),
 				"visible": dbus.MakeVariant(true),
 			},

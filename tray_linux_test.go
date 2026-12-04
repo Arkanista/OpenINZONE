@@ -12,7 +12,9 @@ import (
 )
 
 func TestFormatTrayBattery(t *testing.T) {
-	title, desc, menu := formatTrayBattery(linzoneapp.BatterySnapshot{})
+	t.Setenv("LC_ALL", "pl_PL.UTF-8")
+	plStrs := detectTrayStrings()
+	title, desc, menu := formatTrayBattery(linzoneapp.BatterySnapshot{}, plStrs)
 	if title == "" || desc == "" || menu == "" {
 		t.Fatalf("expected non-empty disconnected strings")
 	}
@@ -27,7 +29,7 @@ func TestFormatTrayBattery(t *testing.T) {
 			Case:  &linzoneapp.BatteryCell{Percent: 57, Status: 255},
 		},
 	}
-	title, desc, menu = formatTrayBattery(snap)
+	title, desc, menu = formatTrayBattery(snap, plStrs)
 	wantTitle := "INZONE Buds — L 89% · P 90%⚡ · Etui 57%"
 	if title != wantTitle {
 		t.Fatalf("title = %q, want %q", title, wantTitle)
@@ -38,6 +40,15 @@ func TestFormatTrayBattery(t *testing.T) {
 	}
 	if menu != "INZONE Buds: L 89% · P 90%⚡ · Etui 57%" {
 		t.Fatalf("unexpected menu line: %q", menu)
+	}
+
+	t.Setenv("LC_ALL", "en_US.UTF-8")
+	enTitle, enDesc, _ := formatTrayBattery(snap, detectTrayStrings())
+	if enTitle != "INZONE Buds — L 89% · R 90%⚡ · Case 57%" {
+		t.Fatalf("enTitle = %q", enTitle)
+	}
+	if enDesc != "Left: 89%  |  Right: 90% ⚡  |  Case: 57%" {
+		t.Fatalf("enDesc = %q", enDesc)
 	}
 }
 
@@ -73,10 +84,12 @@ func TestTrayDBusAndLiveBattery(t *testing.T) {
 	snap := svc.GetBatterySnapshot(0)
 	t.Logf("live battery snapshot: %+v", snap)
 
+	strs := detectTrayStrings()
 	tr := &linuxTray{
 		service:     svc,
+		strings:     strs,
 		title:       "LINZONE Hub",
-		statusLabel: "Bateria: odczytywanie...",
+		statusLabel: strs.readingStatus,
 		tooltip:     sniToolTip{V1: []sniPX{}, V2: "LINZONE Hub", V3: "init"},
 		menuRev:     1,
 		refreshCh:   make(chan struct{}, 1),
@@ -98,7 +111,7 @@ func TestTrayDBusAndLiveBattery(t *testing.T) {
 	if err := obj.Call("org.freedesktop.DBus.Properties.Get", 0, sniItemIface, "ToolTip").Store(&gotTip); err != nil {
 		t.Fatalf("Properties.Get ToolTip: %v", err)
 	}
-	wantTitle, wantDesc, _ := formatTrayBattery(snap)
+	wantTitle, wantDesc, _ := formatTrayBattery(snap, strs)
 	if gotTip.V2 != wantTitle || gotTip.V3 != wantDesc {
 		t.Fatalf("DBus ToolTip = (%q, %q), want (%q, %q)", gotTip.V2, gotTip.V3, wantTitle, wantDesc)
 	}
