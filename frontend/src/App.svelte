@@ -176,12 +176,17 @@
           const snap = await Service.GetBatterySnapshot(device.index);
           if (!snap?.Connected) continue;
 
+          if (device.index === selectedIndex && deviceState && (snap.Battery.left || snap.Battery.right || snap.Battery.case || snap.Battery.headset)) {
+            deviceState = { ...deviceState, battery: snap.Battery };
+            lastUpdated = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          }
+
           const cells = device.isBuds
             ? [['left', 'Left earbud', snap.Battery.left], ['right', 'Right earbud', snap.Battery.right]] as const
             : [['headset', 'Headset', snap.Battery.headset]] as const;
           for (const [side, label, cell] of cells) {
             if (!cell || cell.percent < 0 || cell.percent > 100) continue;
-            const observationKey = `${device.serial || device.path}:${side}`;
+            const observationKey = `${device.serial || device.model}:${side}`;
             const previousPercent = batteryObservations[observationKey];
             const crossedThresholds = previousPercent === undefined
               ? [batteryThreshold(cell.percent)].filter((threshold): threshold is number => threshold !== null)
@@ -335,8 +340,15 @@
     try {
       const nextState = await Service.GetDeviceState(selectedIndex);
       if (requestId !== stateRequestId) return;
-      deviceState = nextState;
-      lastUpdated = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const hasBattery = Boolean(nextState?.battery?.left || nextState?.battery?.right || nextState?.battery?.case || nextState?.battery?.headset);
+      if (silent && !hasBattery && deviceState && nextState) {
+        deviceState = { ...nextState, battery: deviceState.battery };
+      } else {
+        deviceState = nextState;
+      }
+      if (hasBattery || !silent) {
+        lastUpdated = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
       if (!silent) {
         syncControls(nextState);
         setMessage('已讀取 {model}', { model: nextState?.device.model ?? 'device' });
@@ -461,14 +473,30 @@
     }
     void refreshDevices();
 
+    const refreshOnVisible = () => {
+      if (document.hidden || loading) return;
+      if (devices.length === 0) {
+        void refreshDevices();
+      } else {
+        void refreshState(true);
+      }
+    };
+    document.addEventListener('visibilitychange', refreshOnVisible);
+    window.addEventListener('focus', refreshOnVisible);
+
     const timer = window.setInterval(() => {
-      if (devices.length > 0 && !loading && !document.hidden) {
+      if (loading || document.hidden) return;
+      if (devices.length === 0) {
+        void refreshDevices();
+      } else {
         void refreshState(true);
       }
     }, 25000);
     batteryPollTimer = window.setInterval(() => void checkBatteryNotifications(), batteryPollIntervalSeconds * 1000);
     void checkBatteryNotifications();
     return () => {
+      document.removeEventListener('visibilitychange', refreshOnVisible);
+      window.removeEventListener('focus', refreshOnVisible);
       window.clearInterval(timer);
       if (batteryPollTimer !== undefined) {
         window.clearInterval(batteryPollTimer);
