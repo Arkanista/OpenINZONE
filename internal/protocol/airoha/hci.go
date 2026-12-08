@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/patyhank/linzone-hub/internal/protocol"
+	"github.com/Arkanista/OpenINZONE/internal/protocol"
 	"github.com/sstallion/go-hid"
 )
 

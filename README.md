@@ -1,6 +1,6 @@
-# LINZONE Hub
+# OpenINZONE
 
-LINZONE Hub is an experimental Linux controller for Sony INZONE devices.
+OpenINZONE is an experimental Linux controller for Sony INZONE devices (forked from `patyhank/linzone-hub`).
 
 It provides a Wails/Svelte GUI, a Go CLI, Arch Linux packaging, and an optional DKMS kernel module that exposes supported INZONE battery data through Linux `power_supply` so UPower and desktop shells can see it.
 
@@ -41,7 +41,7 @@ Bootloader PIDs are intentionally excluded. Some H9 / H7 modes expose their main
 
 Desktop battery pages usually read device batteries from UPower. UPower does not offer a normal userspace D-Bus API for arbitrary apps to inject `/org/freedesktop/UPower/devices/*` batteries.
 
-For USB / 2.4 GHz INZONE devices, LINZONE Hub uses a DKMS HID module to register Linux `power_supply` devices under:
+For USB / 2.4 GHz INZONE devices, OpenINZONE uses a DKMS HID module to register Linux `power_supply` devices under:
 
 ```text
 /sys/class/power_supply/inzone_battery_*
@@ -114,7 +114,7 @@ Build frontend and Linux binary:
 
 ```bash
 npm --prefix frontend run build
-go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" -o bin/linzone-hub
+go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" -o bin/openinzone
 ```
 
 Or use Task:

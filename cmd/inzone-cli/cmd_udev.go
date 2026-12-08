@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/patyhank/linzone-hub/internal/usb"
+	"github.com/Arkanista/OpenINZONE/internal/usb"
 	"github.com/spf13/cobra"
 )
 

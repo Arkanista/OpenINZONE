@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=LINZONE Hub
+Name=OpenINZONE
 Comment=Linux controller for Sony INZONE devices
-Exec=linzone-hub
-Icon=linzone-hub
+Exec=openinzone
+Icon=openinzone
 Terminal=false
 Categories=Settings;HardwareSettings;
-StartupWMClass=LINZONE Hub
+StartupWMClass=OpenINZONE

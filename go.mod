@@ -1,4 +1,4 @@
-module github.com/patyhank/linzone-hub
+module github.com/Arkanista/OpenINZONE
 
 go 1.25.0
 

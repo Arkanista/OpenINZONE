@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	airoha "github.com/patyhank/linzone-hub/internal/protocol/airoha"
-	"github.com/patyhank/linzone-hub/internal/usb"
+	airoha "github.com/Arkanista/OpenINZONE/internal/protocol/airoha"
+	"github.com/Arkanista/OpenINZONE/internal/usb"
 	"github.com/spf13/cobra"
 )
 

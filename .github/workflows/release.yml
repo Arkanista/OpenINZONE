@@ -46,7 +46,7 @@ jobs:
           tag="v${pkgver}-${GITHUB_RUN_NUMBER}"
           echo "pkgver=${pkgver}" >> "$GITHUB_OUTPUT"
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-          echo "name=LINZONE Hub ${pkgver} build ${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "name=OpenINZONE ${pkgver} build ${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
 
       - name: Build release artifacts
         shell: bash
@@ -60,9 +60,9 @@ jobs:
 
           mkdir -p "$workspace/dist"
           cp "$workspace"/packaging/arch/*.pkg.tar.zst "$workspace/dist/"
-          tar -C "$workspace" -czf "$workspace/dist/linzone-hub-linux-x86_64.tar.gz" \
-            linzone-hub \
-            packaging/linux/dev.patyhank.linzonehub.desktop \
+          tar -C "$workspace" -czf "$workspace/dist/openinzone-linux-x86_64.tar.gz" \
+            openinzone \
+            packaging/linux/openinzone.desktop \
             frontend/public/inzone-assets/resources/app_notify_icon.png \
             LICENSE \
             README.md \
@@ -71,7 +71,7 @@ jobs:
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v6
         with:
-          name: linzone-hub-release-${{ steps.meta.outputs.tag }}
+          name: openinzone-release-${{ steps.meta.outputs.tag }}
           path: dist/*
           if-no-files-found: error
 

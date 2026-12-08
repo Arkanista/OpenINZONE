@@ -618,6 +618,6 @@ static struct hid_driver inzone_driver = {
 };
 module_hid_driver(inzone_driver);
 
-MODULE_AUTHOR("LINZONE Hub contributors");
+MODULE_AUTHOR("OpenINZONE contributors");
 MODULE_DESCRIPTION("Sony INZONE HID battery power_supply driver");
 MODULE_LICENSE("GPL");

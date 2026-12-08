@@ -1,10 +1,10 @@
-# Maintainer: LINZONE Hub contributors
+# Maintainer: OpenINZONE contributors
 pkgname=hid-inzone-battery-dkms
 pkgver=0.2.0
 pkgrel=2
 pkgdesc="Experimental Sony INZONE HID battery power_supply DKMS driver"
 arch=('any')
-url="https://github.com/patyhank/linzone-hub"
+url="https://github.com/Arkanista/OpenINZONE"
 license=('GPL-2.0-only')
 depends=('dkms')
 source=()

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/patyhank/linzone-hub/internal/protocol"
-	airoha "github.com/patyhank/linzone-hub/internal/protocol/airoha"
-	"github.com/patyhank/linzone-hub/internal/usb"
+	"github.com/Arkanista/OpenINZONE/internal/protocol"
+	airoha "github.com/Arkanista/OpenINZONE/internal/protocol/airoha"
+	"github.com/Arkanista/OpenINZONE/internal/usb"
 	"github.com/sstallion/go-hid"
 )
 
@@ -710,7 +710,7 @@ udevadm trigger --subsystem-match=tty || true
 udevadm trigger --subsystem-match=usb --attr-match=idVendor=054c || true
 `, udevRules)
 
-	path := filepath.Join(os.TempDir(), "linzone-hub-fix-udev.sh")
+	path := filepath.Join(os.TempDir(), "openinzone-fix-udev.sh")
 	if err := os.WriteFile(path, []byte(script), 0700); err != nil {
 		return fmt.Errorf("write temporary udev repair script: %w", err)
 	}

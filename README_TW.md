@@ -1,6 +1,6 @@
-# LINZONE Hub
+# OpenINZONE
 
-LINZONE Hub 是給 Sony INZONE 裝置使用的實驗性 Linux 控制工具。
+OpenINZONE 是給 Sony INZONE 裝置使用的實驗性 Linux 控制工具（分支自 `patyhank/linzone-hub`）。
 
 專案包含 Wails/Svelte GUI、Go CLI、Arch Linux 打包檔，以及可選的 DKMS kernel module。DKMS 模組會把支援的 INZONE 電量資料註冊成 Linux `power_supply`，讓 UPower 和桌面環境能顯示電量。
 
@@ -40,7 +40,7 @@ Bootloader PID 會刻意排除。部分 H9 / H7 模式的主要控制通道是 U
 
 Linux 桌面的電量頁面通常讀 UPower。UPower 沒有提供一般 userspace app 可以任意注入 `/org/freedesktop/UPower/devices/*` 電池的 D-Bus API。
 
-對 USB / 2.4 GHz INZONE 裝置，LINZONE Hub 透過 DKMS HID module 註冊 Linux `power_supply`：
+對 USB / 2.4 GHz INZONE 裝置，OpenINZONE 透過 DKMS HID module 註冊 Linux `power_supply`：
 
 ```text
 /sys/class/power_supply/inzone_battery_*
@@ -113,7 +113,7 @@ go test ./...
 
 ```bash
 npm --prefix frontend run build
-go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" -o bin/linzone-hub
+go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" -o bin/openinzone
 ```
 
 或使用 Task：

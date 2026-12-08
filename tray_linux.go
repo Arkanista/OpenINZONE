@@ -17,7 +17,7 @@ import (
 	"github.com/godbus/dbus/v5"
 	"github.com/godbus/dbus/v5/introspect"
 	"github.com/godbus/dbus/v5/prop"
-	linzoneapp "github.com/patyhank/linzone-hub/internal/app"
+	inzoneapp "github.com/Arkanista/OpenINZONE/internal/app"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -108,7 +108,7 @@ func detectTrayStrings() trayStrings {
 		return trayStrings{
 			readingStatus:       "Bateria: odczytywanie...",
 			readingTooltip:      "Odczytywanie stanu baterii...",
-			noDeviceTitle:       "LINZONE Hub — brak urządzenia",
+			noDeviceTitle:       "OpenINZONE — brak urządzenia",
 			noDeviceDesc:        "Nie wykryto podłączonych słuchawek INZONE.",
 			noDeviceMenu:        "Brak podłączonego urządzenia",
 			leftShort:           "L",
@@ -131,7 +131,7 @@ func detectTrayStrings() trayStrings {
 		return trayStrings{
 			readingStatus:       "電量：讀取中...",
 			readingTooltip:      "正在讀取電池狀態...",
-			noDeviceTitle:       "LINZONE Hub — 未連接裝置",
+			noDeviceTitle:       "OpenINZONE — 未連接裝置",
 			noDeviceDesc:        "未偵測到支援的 INZONE 裝置。",
 			noDeviceMenu:        "未連接裝置",
 			leftShort:           "L",
@@ -154,7 +154,7 @@ func detectTrayStrings() trayStrings {
 		return trayStrings{
 			readingStatus:       "Battery: reading...",
 			readingTooltip:      "Reading battery status...",
-			noDeviceTitle:       "LINZONE Hub — no device",
+			noDeviceTitle:       "OpenINZONE — no device",
 			noDeviceDesc:        "No connected Sony INZONE device detected.",
 			noDeviceMenu:        "No connected device",
 			leftShort:           "L",
@@ -179,7 +179,7 @@ func detectTrayStrings() trayStrings {
 type linuxTray struct {
 	app     *application.App
 	window  *application.WebviewWindow
-	service *linzoneapp.Service
+	service *inzoneapp.Service
 	onQuit  func()
 	strings trayStrings
 
@@ -200,7 +200,7 @@ type linuxTray struct {
 	stopped   atomic.Bool
 }
 
-func startTray(app *application.App, window *application.WebviewWindow, service *linzoneapp.Service, iconPNG []byte, onQuit func()) *linuxTray {
+func startTray(app *application.App, window *application.WebviewWindow, service *inzoneapp.Service, iconPNG []byte, onQuit func()) *linuxTray {
 	strs := detectTrayStrings()
 	t := &linuxTray{
 		app:         app,
@@ -208,11 +208,11 @@ func startTray(app *application.App, window *application.WebviewWindow, service 
 		service:     service,
 		onQuit:      onQuit,
 		strings:     strs,
-		title:       "LINZONE Hub",
+		title:       "OpenINZONE",
 		statusLabel: strs.readingStatus,
 		tooltip: sniToolTip{
 			V1: []sniPX{},
-			V2: "LINZONE Hub",
+			V2: "OpenINZONE",
 			V3: strs.readingTooltip,
 		},
 		menuRev:   1,
@@ -275,7 +275,7 @@ func (t *linuxTray) initDBus() error {
 	itemPropsSpec := map[string]map[string]*prop.Prop{
 		sniItemIface: {
 			"Category":      {Value: "ApplicationStatus", Writable: false, Emit: prop.EmitTrue},
-			"Id":            {Value: "linzone-hub", Writable: false, Emit: prop.EmitTrue},
+			"Id":            {Value: "openinzone", Writable: false, Emit: prop.EmitTrue},
 			"Title":         {Value: &titleCopy, Writable: true, Emit: prop.EmitTrue},
 			"Status":        {Value: "Active", Writable: false, Emit: prop.EmitTrue},
 			"IconName":      {Value: "", Writable: false, Emit: prop.EmitTrue},
@@ -551,12 +551,12 @@ func (t *linuxTray) refreshNow() {
 	}
 }
 
-func formatTrayBattery(snap linzoneapp.BatterySnapshot, strs trayStrings) (title string, desc string, menuLine string) {
+func formatTrayBattery(snap inzoneapp.BatterySnapshot, strs trayStrings) (title string, desc string, menuLine string) {
 	if !snap.Connected {
 		return strs.noDeviceTitle, strs.noDeviceDesc, strs.noDeviceMenu
 	}
 
-	formatCell := func(label string, cell *linzoneapp.BatteryCell) string {
+	formatCell := func(label string, cell *inzoneapp.BatteryCell) string {
 		if cell == nil {
 			return label + ": N/A"
 		}
@@ -593,7 +593,7 @@ func formatTrayBattery(snap linzoneapp.BatterySnapshot, strs trayStrings) (title
 	return fmt.Sprintf("%s — %s", snap.Model, shortLine), formatCell(strs.batteryLabel, snap.Battery.Headset), fmt.Sprintf("%s: %s", snap.Model, shortLine)
 }
 
-func formatCompactCell(cell *linzoneapp.BatteryCell) string {
+func formatCompactCell(cell *inzoneapp.BatteryCell) string {
 	if cell == nil {
 		return "N/A"
 	}

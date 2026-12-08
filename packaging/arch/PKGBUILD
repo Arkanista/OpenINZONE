@@ -1,13 +1,16 @@
-# Maintainer: LINZONE Hub contributors
-pkgname=linzone-hub
+# Maintainer: OpenINZONE contributors
+pkgname=openinzone
 pkgver=0.1.0
-pkgrel=9
+pkgrel=1
 pkgdesc="Linux GUI controller for Sony INZONE devices"
 arch=('x86_64')
-url="https://github.com/patyhank/linzone-hub"
+url="https://github.com/Arkanista/OpenINZONE"
 license=('MIT')
 depends=('gtk4' 'webkitgtk-6.0' 'libusb' 'hidapi' 'systemd-libs' 'upower')
 makedepends=('go' 'npm')
+provides=('linzone-hub')
+conflicts=('linzone-hub')
+replaces=('linzone-hub')
 source=()
 sha256sums=()
 
@@ -21,8 +24,8 @@ build() {
 package() {
   cd "${startdir}/../.."
   install -Dm755 "${pkgname}" "${pkgdir}/usr/bin/${pkgname}"
-  install -Dm644 packaging/linux/dev.patyhank.linzonehub.desktop \
-    "${pkgdir}/usr/share/applications/dev.patyhank.linzonehub.desktop"
+  install -Dm644 packaging/linux/openinzone.desktop \
+    "${pkgdir}/usr/share/applications/openinzone.desktop"
   install -Dm644 frontend/public/inzone-assets/resources/app_notify_icon.png \
     "${pkgdir}/usr/share/icons/hicolor/64x64/apps/${pkgname}.png"
 }

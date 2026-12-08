@@ -1,6 +1,6 @@
 # UPower Integration Notes
 
-LINZONE Hub reads device battery data from Sony HID / KBM protocols for in-app display.
+OpenINZONE reads device battery data from Sony HID / KBM protocols for in-app display.
 
 When enabled in Settings, the GUI also polls connected headsets and sends standard
 Freedesktop desktop notifications when a headset, left earbud, or right earbud
@@ -25,8 +25,8 @@ UPower does not provide a general D-Bus provider API for normal desktop apps to 
 
 Practical options:
 
-1. Keep battery display in LINZONE Hub by reading HID directly.
-2. Add a HID kernel driver that publishes LINZONE HID battery as a real `power_supply`, then UPower will export it under `/org/freedesktop/UPower/devices/`.
+1. Keep battery display in OpenINZONE by reading HID directly.
+2. Add a HID kernel driver that publishes INZONE HID battery as a real `power_supply`, then UPower will export it under `/org/freedesktop/UPower/devices/`.
 3. For Bluetooth-only devices, BlueZ Battery Provider can publish `org.bluez.Battery1`, but that is not the UPower devices path and is not suitable for 2.4G dongle / USB HID devices.
 
 This repository contains an experimental HID kernel module at:

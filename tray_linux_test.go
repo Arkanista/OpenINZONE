@@ -8,25 +8,25 @@ import (
 	"testing"
 
 	"github.com/godbus/dbus/v5"
-	linzoneapp "github.com/patyhank/linzone-hub/internal/app"
+	inzoneapp "github.com/Arkanista/OpenINZONE/internal/app"
 )
 
 func TestFormatTrayBattery(t *testing.T) {
 	t.Setenv("LC_ALL", "pl_PL.UTF-8")
 	plStrs := detectTrayStrings()
-	title, desc, menu := formatTrayBattery(linzoneapp.BatterySnapshot{}, plStrs)
+	title, desc, menu := formatTrayBattery(inzoneapp.BatterySnapshot{}, plStrs)
 	if title == "" || desc == "" || menu == "" {
 		t.Fatalf("expected non-empty disconnected strings")
 	}
 
-	snap := linzoneapp.BatterySnapshot{
+	snap := inzoneapp.BatterySnapshot{
 		Connected: true,
 		Model:     "INZONE Buds",
 		IsBuds:    true,
-		Battery: linzoneapp.BatteryState{
-			Left:  &linzoneapp.BatteryCell{Percent: 89, Status: 0},
-			Right: &linzoneapp.BatteryCell{Percent: 90, Status: 1},
-			Case:  &linzoneapp.BatteryCell{Percent: 57, Status: 255},
+		Battery: inzoneapp.BatteryState{
+			Left:  &inzoneapp.BatteryCell{Percent: 89, Status: 0},
+			Right: &inzoneapp.BatteryCell{Percent: 90, Status: 1},
+			Case:  &inzoneapp.BatteryCell{Percent: 57, Status: 255},
 		},
 	}
 	title, desc, menu = formatTrayBattery(snap, plStrs)
@@ -80,7 +80,7 @@ func TestTrayDBusAndLiveBattery(t *testing.T) {
 		t.Skip("no D-Bus session bus")
 	}
 
-	svc := linzoneapp.NewService()
+	svc := inzoneapp.NewService()
 	snap := svc.GetBatterySnapshot(0)
 	t.Logf("live battery snapshot: %+v", snap)
 
@@ -88,9 +88,9 @@ func TestTrayDBusAndLiveBattery(t *testing.T) {
 	tr := &linuxTray{
 		service:     svc,
 		strings:     strs,
-		title:       "LINZONE Hub",
+		title:       "OpenINZONE",
 		statusLabel: strs.readingStatus,
-		tooltip:     sniToolTip{V1: []sniPX{}, V2: "LINZONE Hub", V3: "init"},
+		tooltip:     sniToolTip{V1: []sniPX{}, V2: "OpenINZONE", V3: "init"},
 		menuRev:     1,
 		refreshCh:   make(chan struct{}, 1),
 		stopCh:      make(chan struct{}),

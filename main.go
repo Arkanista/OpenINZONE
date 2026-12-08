@@ -6,7 +6,7 @@ import (
 	"log"
 	"sync/atomic"
 
-	linzoneapp "github.com/patyhank/linzone-hub/internal/app"
+	inzoneapp "github.com/Arkanista/OpenINZONE/internal/app"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
@@ -22,11 +22,11 @@ func main() {
 	startInTray := flag.Bool("tray", false, "Start minimized in the system tray")
 	flag.Parse()
 
-	service := linzoneapp.NewService()
+	service := inzoneapp.NewService()
 	var quitting atomic.Bool
 
 	app := application.New(application.Options{
-		Name:        "LINZONE Hub",
+		Name:        "OpenINZONE",
 		Description: "Linux GUI controller for Sony INZONE headsets",
 		Icon:        appIcon,
 		Services: []application.Service{
@@ -45,7 +45,7 @@ func main() {
 	})
 
 	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:            "LINZONE Hub",
+		Title:            "OpenINZONE",
 		Width:            780,
 		Height:           860,
 		MinWidth:         660,

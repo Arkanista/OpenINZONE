@@ -14,7 +14,7 @@ import * as $models from "./models.js";
  * @returns {$CancellablePromise<$models.FeatureStatus[]>}
  */
 export function FeatureMatrix() {
-    return $Call.ByID(1346072470).then(/** @type {($result: any) => any} */(($result) => {
+    return $Call.ByID(4194298370).then(/** @type {($result: any) => any} */(($result) => {
         return $$createType1($result);
     }));
 }
@@ -26,7 +26,7 @@ export function FeatureMatrix() {
  * @returns {$CancellablePromise<$models.BatterySnapshot>}
  */
 export function GetBatterySnapshot(index) {
-    return $Call.ByID(1124768766, index).then(/** @type {($result: any) => any} */(($result) => {
+    return $Call.ByID(612357586, index).then(/** @type {($result: any) => any} */(($result) => {
         return $$createType2($result);
     }));
 }
@@ -36,7 +36,7 @@ export function GetBatterySnapshot(index) {
  * @returns {$CancellablePromise<$models.DeviceState | null>}
  */
 export function GetDeviceState(index) {
-    return $Call.ByID(2939368488, index).then(/** @type {($result: any) => any} */(($result) => {
+    return $Call.ByID(3534705156, index).then(/** @type {($result: any) => any} */(($result) => {
         return $$createType4($result);
     }));
 }
@@ -45,7 +45,7 @@ export function GetDeviceState(index) {
  * @returns {$CancellablePromise<$models.DeviceSummary[]>}
  */
 export function ListDevices() {
-    return $Call.ByID(2495038762).then(/** @type {($result: any) => any} */(($result) => {
+    return $Call.ByID(1755608222).then(/** @type {($result: any) => any} */(($result) => {
         return $$createType6($result);
     }));
 }
@@ -54,7 +54,7 @@ export function ListDevices() {
  * @returns {$CancellablePromise<void>}
  */
 export function RepairUdevPermissions() {
-    return $Call.ByID(3584598172);
+    return $Call.ByID(3356047096);
 }
 
 /**
@@ -62,7 +62,7 @@ export function RepairUdevPermissions() {
  * @returns {$CancellablePromise<void>}
  */
 export function ResetMouseToDefault(index) {
-    return $Call.ByID(1849047065, index);
+    return $Call.ByID(187391669, index);
 }
 
 /**
@@ -70,7 +70,7 @@ export function ResetMouseToDefault(index) {
  * @returns {$CancellablePromise<void>}
  */
 export function SaveMouseToProfile(index) {
-    return $Call.ByID(4064444157, index);
+    return $Call.ByID(4113450361, index);
 }
 
 /**
@@ -81,7 +81,7 @@ export function SaveMouseToProfile(index) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetAmbient(index, mode, level, voiceFocus) {
-    return $Call.ByID(656779707, index, mode, level, voiceFocus);
+    return $Call.ByID(2970450055, index, mode, level, voiceFocus);
 }
 
 /**
@@ -91,7 +91,7 @@ export function SetAmbient(index, mode, level, voiceFocus) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetAssignableAction(index, slot, action) {
-    return $Call.ByID(3507214662, index, slot, action);
+    return $Call.ByID(2194978402, index, slot, action);
 }
 
 /**
@@ -100,7 +100,7 @@ export function SetAssignableAction(index, slot, action) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetAutoPowerOff(index, minutes) {
-    return $Call.ByID(3227335332, index, minutes);
+    return $Call.ByID(1044190240, index, minutes);
 }
 
 /**
@@ -109,7 +109,7 @@ export function SetAutoPowerOff(index, minutes) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetBTSoundQuality(index, mode) {
-    return $Call.ByID(4008264479, index, mode);
+    return $Call.ByID(2652194643, index, mode);
 }
 
 /**
@@ -118,7 +118,7 @@ export function SetBTSoundQuality(index, mode) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetBTStartupMode(index, mode) {
-    return $Call.ByID(1451227367, index, mode);
+    return $Call.ByID(4175702835, index, mode);
 }
 
 /**
@@ -127,7 +127,7 @@ export function SetBTStartupMode(index, mode) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetConnectionDestinationMode(index, mode) {
-    return $Call.ByID(3314670188, index, mode);
+    return $Call.ByID(3235553864, index, mode);
 }
 
 /**
@@ -136,7 +136,7 @@ export function SetConnectionDestinationMode(index, mode) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetGameChatMix(index, balance) {
-    return $Call.ByID(1253652645, index, balance);
+    return $Call.ByID(2375557289, index, balance);
 }
 
 /**
@@ -145,7 +145,7 @@ export function SetGameChatMix(index, balance) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetHeadphoneVolume(index, percent) {
-    return $Call.ByID(1319266955, index, percent);
+    return $Call.ByID(2193365791, index, percent);
 }
 
 /**
@@ -154,7 +154,7 @@ export function SetHeadphoneVolume(index, percent) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetIncomingPermission(index, enabled) {
-    return $Call.ByID(899379606, index, enabled);
+    return $Call.ByID(725817522, index, enabled);
 }
 
 /**
@@ -163,7 +163,7 @@ export function SetIncomingPermission(index, enabled) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetMicVolume(index, percent) {
-    return $Call.ByID(1066111170, index, percent);
+    return $Call.ByID(2045636374, index, percent);
 }
 
 /**
@@ -176,7 +176,7 @@ export function SetMicVolume(index, percent) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetMouseButton(index, buttonIndex, typeDef, keyType, keyCode1, keyCode2) {
-    return $Call.ByID(1847493072, index, buttonIndex, typeDef, keyType, keyCode1, keyCode2);
+    return $Call.ByID(476075892, index, buttonIndex, typeDef, keyType, keyCode1, keyCode2);
 }
 
 /**
@@ -185,7 +185,7 @@ export function SetMouseButton(index, buttonIndex, typeDef, keyType, keyCode1, k
  * @returns {$CancellablePromise<void>}
  */
 export function SetMouseDPI(index, dpi) {
-    return $Call.ByID(4188952939, index, dpi);
+    return $Call.ByID(3619434695, index, dpi);
 }
 
 /**
@@ -197,7 +197,7 @@ export function SetMouseDPI(index, dpi) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetMouseLED(index, brightness, red, green, blue) {
-    return $Call.ByID(2182553705, index, brightness, red, green, blue);
+    return $Call.ByID(4135942389, index, brightness, red, green, blue);
 }
 
 /**
@@ -206,7 +206,7 @@ export function SetMouseLED(index, brightness, red, green, blue) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetMouseLOD(index, level) {
-    return $Call.ByID(2651341299, index, level);
+    return $Call.ByID(4070406031, index, level);
 }
 
 /**
@@ -215,7 +215,7 @@ export function SetMouseLOD(index, level) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetMouseMotionSync(index, enabled) {
-    return $Call.ByID(40018365, index, enabled);
+    return $Call.ByID(3038934809, index, enabled);
 }
 
 /**
@@ -224,7 +224,7 @@ export function SetMouseMotionSync(index, enabled) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetMouseProfile(index, profile) {
-    return $Call.ByID(3425088801, index, profile);
+    return $Call.ByID(2284034597, index, profile);
 }
 
 /**
@@ -233,7 +233,7 @@ export function SetMouseProfile(index, profile) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetMouseReportRate(index, hz) {
-    return $Call.ByID(1833731828, index, hz);
+    return $Call.ByID(1216673608, index, hz);
 }
 
 /**
@@ -242,7 +242,7 @@ export function SetMouseReportRate(index, hz) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetMouseSensorSnap(index, enabled) {
-    return $Call.ByID(2686126190, index, enabled);
+    return $Call.ByID(233480234, index, enabled);
 }
 
 /**
@@ -251,7 +251,7 @@ export function SetMouseSensorSnap(index, enabled) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetNCStartupMode(index, mode) {
-    return $Call.ByID(1534465444, index, mode);
+    return $Call.ByID(904522544, index, mode);
 }
 
 /**
@@ -260,7 +260,7 @@ export function SetNCStartupMode(index, mode) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetSidetone(index, percent) {
-    return $Call.ByID(682424358, index, percent);
+    return $Call.ByID(4290905354, index, percent);
 }
 
 /**
@@ -269,7 +269,7 @@ export function SetSidetone(index, percent) {
  * @returns {$CancellablePromise<void>}
  */
 export function SetSurround(index, enabled) {
-    return $Call.ByID(2691789515, index, enabled);
+    return $Call.ByID(1195655735, index, enabled);
 }
 
 // Private type creation functions

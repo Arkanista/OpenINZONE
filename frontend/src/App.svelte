@@ -1,8 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Service } from '../bindings/github.com/patyhank/linzone-hub/internal/app/index.js';
+  import { Service } from '../bindings/github.com/Arkanista/OpenINZONE/internal/app/index.js';
   import { NotificationService } from '../bindings/github.com/wailsapp/wails/v3/pkg/services/notifications/index.js';
   import { translate, type Language } from './i18n';
+
+  function readStorage(key: string, legacyKey: string): string | null {
+    const value = localStorage.getItem(key);
+    if (value !== null) return value;
+    const legacy = localStorage.getItem(legacyKey);
+    if (legacy !== null) localStorage.setItem(key, legacy);
+    return legacy;
+  }
 
   type DeviceSummary = { index: number; path: string; model: string; product: string; manufacturer: string; serial: string; vendorId: number; productId: number; usagePage: number; usage: number; interface: number; kind: 'headset' | 'buds' | 'mouse' | 'keyboard' | string; isBuds: boolean };
   type BatteryCell = { percent: number; status: number };
@@ -76,7 +84,7 @@
     message = { key, values, translatedValues };
   }
   function changeLanguage() {
-    localStorage.setItem('linzone.language', language);
+    localStorage.setItem('openinzone.language', language);
     document.documentElement.lang = language;
   }
   function messageText(): string {
@@ -94,7 +102,7 @@
   let mouseButtonIndex = $state(4), mouseButtonTypeDef = $state(255), mouseButtonKeyType = $state(255), mouseButtonKeyCode1 = $state(0), mouseButtonKeyCode2 = $state(0), mouseButtonPreset = $state('Default');
   let profileName = $state(t('Default headset profile')), selectedPreset = $state('FLAT'), selectedAxis = $state('STANDARD'), eqValues = $state(eqBands.map(() => 0));
   let profiles: Profile[] = $state([{ id: 1, name: t('Default headset profile'), preset: 'FLAT', axis: 'STANDARD', eq: eqBands.map(() => 0), controls: {} }]);
-  let batteryNotificationsEnabled = $state(localStorage.getItem('linzone.battery-notifications') !== 'false');
+  let batteryNotificationsEnabled = $state(readStorage('openinzone.battery-notifications', 'linzone.battery-notifications') !== 'false');
   let batteryPollIntervalSeconds = $state(loadBatteryPollIntervalSeconds());
   let sendingTestNotification = $state(false);
   let batteryObservations: Record<string, number> = loadBatteryObservations();
@@ -144,7 +152,7 @@
 
   function loadBatteryObservations(): Record<string, number> {
     try {
-      const saved = JSON.parse(localStorage.getItem('linzone.battery-observations.v1') ?? '{}') as Record<string, unknown>;
+      const saved = JSON.parse(readStorage('openinzone.battery-observations.v1', 'linzone.battery-observations.v1') ?? '{}') as Record<string, unknown>;
       return Object.fromEntries(Object.entries(saved).filter(([, value]) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100)) as Record<string, number>;
     } catch {
       return {};
@@ -152,7 +160,7 @@
   }
 
   function loadBatteryPollIntervalSeconds(): number {
-    const saved = Number(localStorage.getItem('linzone.battery-poll-interval-seconds'));
+    const saved = Number(readStorage('openinzone.battery-poll-interval-seconds', 'linzone.battery-poll-interval-seconds'));
     return Number.isInteger(saved) && saved >= minBatteryPollIntervalSeconds && saved <= maxBatteryPollIntervalSeconds
       ? saved
       : defaultBatteryPollIntervalSeconds;
@@ -207,7 +215,7 @@
           error = `${t('Battery notification check failed for')} ${device.model}: ${String(err)}`;
         }
       }
-      localStorage.setItem('linzone.battery-observations.v1', JSON.stringify(batteryObservations));
+      localStorage.setItem('openinzone.battery-observations.v1', JSON.stringify(batteryObservations));
     } catch (err) {
       error = `${t('Battery notification check failed')}: ${String(err)}`;
     } finally {
@@ -226,7 +234,7 @@
     batteryPollIntervalSeconds = Number.isFinite(value)
       ? Math.min(maxBatteryPollIntervalSeconds, Math.max(minBatteryPollIntervalSeconds, Math.round(value)))
       : defaultBatteryPollIntervalSeconds;
-    localStorage.setItem('linzone.battery-poll-interval-seconds', String(batteryPollIntervalSeconds));
+    localStorage.setItem('openinzone.battery-poll-interval-seconds', String(batteryPollIntervalSeconds));
     restartBatteryPolling();
   }
 
@@ -238,7 +246,7 @@
         id: `notification-test-${Date.now()}`,
         title: t('Test notification'),
         subtitle: '',
-        body: t('This is a test notification from LINZONE Hub.'),
+        body: t('This is a test notification from OpenINZONE.'),
         categoryId: '',
         data: {},
       });
@@ -424,7 +432,7 @@
     const controls = { headphoneVolume, micVolume, sidetone, gameChatMix, ambientMode, ambientLevel, voiceFocus, surroundEnabled, ncStartupMode, btQuality, btStartup, autoPowerOff, connectionMode, mouseProfile, mouseDpi, mouseReportRate, mouseLod, mouseBrightness, mouseRed, mouseGreen, mouseBlue, mouseMotionSync, mouseSensorSnap };
     const next = { id: Date.now(), name: profileName, preset: selectedPreset, axis: selectedAxis, eq: [...eqValues], controls };
     profiles = [next, ...profiles.filter((p) => p.name !== profileName)];
-    localStorage.setItem('linzone.profiles', JSON.stringify(profiles));
+    localStorage.setItem('openinzone.profiles', JSON.stringify(profiles));
     setMessage('已儲存 profile：{name}', { name: profileName });
   }
 
@@ -455,7 +463,7 @@
 
   onMount(() => {
     fetch('/inzone-assets/model_icon_map.json').then((r) => r.json()).then((value) => (modelMap = value)).catch(() => undefined);
-    const savedLanguage = localStorage.getItem('linzone.language');
+    const savedLanguage = readStorage('openinzone.language', 'linzone.language');
     if (savedLanguage === 'zh-TW' || savedLanguage === 'en' || savedLanguage === 'pl') {
       language = savedLanguage;
     } else if (navigator.language.toLowerCase().startsWith('pl')) {
@@ -464,7 +472,7 @@
       language = 'en';
     }
     document.documentElement.lang = language;
-    const saved = localStorage.getItem('linzone.profiles');
+    const saved = readStorage('openinzone.profiles', 'linzone.profiles');
     if (saved) {
       profiles = JSON.parse(saved);
     } else {
@@ -584,8 +592,8 @@
       </div>
       <div class="brand-text">
         <div class="brand-title-row">
-          <h1>{(activeDevice()?.model ?? 'LINZONE HUB').toUpperCase()}</h1>
-          <span class="brand-tag">INZONE</span>
+          <h1>{(activeDevice()?.model ?? 'OPENINZONE').toUpperCase()}</h1>
+          <span class="brand-tag">OPENINZONE</span>
         </div>
         <p>{activeDevice() ? `${activeDevice()!.manufacturer || 'Sony'} · ${hex(activeDevice()!.vendorId)}:${hex(activeDevice()!.productId)}` : t('Unofficial Linux controller for INZONE headset features')}</p>
       </div>
@@ -893,7 +901,7 @@
         <span class="section-meta">{t('Desktop')}</span>
       </div>
       <div class="settings-row">
-        <label class="check"><input type="checkbox" bind:checked={batteryNotificationsEnabled} onchange={() => localStorage.setItem('linzone.battery-notifications', String(batteryNotificationsEnabled))} /> {t('Low-battery notifications')}</label>
+        <label class="check"><input type="checkbox" bind:checked={batteryNotificationsEnabled} onchange={() => localStorage.setItem('openinzone.battery-notifications', String(batteryNotificationsEnabled))} /> {t('Low-battery notifications')}</label>
         <button onclick={sendTestNotification} disabled={sendingTestNotification}>{t(sendingTestNotification ? 'Sending test notification' : 'Send test notification')}</button>
       </div>
       <p class="muted">{t('Notify when a headset or either earbud reaches 50%, 25%, or 10% battery. Uses Freedesktop Notifications (KDE Plasma and other compatible Linux desktops); the charging case is excluded.')}</p>
@@ -904,6 +912,6 @@
 
   <footer class="footer-bar">
     <span class="footer-status">{messageText()}</span>
-    <span>LINZONE Hub · Sony INZONE</span>
+    <span>OpenINZONE · Sony INZONE</span>
   </footer>
 </main>
