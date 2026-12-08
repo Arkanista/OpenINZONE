@@ -1,0 +1,27 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "68946052+Arkanista@users.noreply.github.com",
+                "Name": "Arkanista"
+            }
+        ],
+        "Category": "Hardware",
+        "Description": "Battery status, ANC control, and telemetry for Sony INZONE USB devices",
+        "Description[pl]": "Stan baterii, sterowanie ANC i telemetria dla urządzeń Sony INZONE",
+        "EnabledByDefault": true,
+        "Icon": "openinzone",
+        "Id": "io.github.Arkanista.OpenINZONE",
+        "License": "MIT",
+        "Name": "OpenINZONE",
+        "Name[pl]": "OpenINZONE",
+        "Version": "0.1.0",
+        "Website": "https://github.com/Arkanista/OpenINZONE"
+    },
+    "X-Plasma-API": "declarativeappletscript",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}

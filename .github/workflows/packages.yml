@@ -1,0 +1,358 @@
+name: Build Packages & Release
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - "openinzone-v*"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Build Binary & Run Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgtk-4-dev \
+            libhidapi-dev \
+            libudev-dev \
+            libusb-1.0-0-dev \
+            libwebkitgtk-6.0-dev \
+            pkg-config
+
+      - name: Install frontend dependencies & check
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run check
+          npm --prefix frontend run build
+
+      - name: Test Go packages
+        run: go test -count=1 ./...
+
+      - name: Build production Linux binary
+        run: |
+          mkdir -p dist/bin
+          go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" -o dist/bin/openinzone
+          ./dist/bin/openinzone --version
+
+      - name: Upload Linux binary artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: openinzone-linux-x86_64-bin
+          path: dist/bin/openinzone
+
+  arch-pacman:
+    name: Arch Linux (Pacman)
+    needs: test
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel dkms git go gtk4 hidapi libusb npm sudo systemd-libs upower webkitgtk-6.0
+
+      - name: Build Arch packages
+        run: |
+          useradd -m -s /bin/bash builder
+          workspace="$GITHUB_WORKSPACE"
+          chown -R builder:builder "$workspace"
+          sudo -u builder bash -lc "cd '$workspace/packaging/arch' && makepkg -f --noconfirm"
+          sudo -u builder bash -lc "cd '$workspace/packaging/arch' && makepkg -f --noconfirm -p PKGBUILD.dkms"
+          mkdir -p "$workspace/dist/arch"
+          cp "$workspace"/packaging/arch/*.pkg.tar.zst "$workspace/dist/arch/"
+
+      - name: Verify built package installation & CLI
+        run: |
+          pacman -U --noconfirm "$GITHUB_WORKSPACE"/dist/arch/openinzone-*.pkg.tar.zst
+          openinzone --version
+
+      - name: Upload Arch Pacman artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: openinzone-arch-pacman
+          path: dist/arch/*.pkg.tar.zst
+
+  fedora-rpm:
+    name: Fedora (latest RPM)
+    needs: test
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install build & packaging tools
+        run: |
+          dnf install -y \
+            rpm-build golang nodejs npm gcc pkgconf-pkg-config \
+            gtk4-devel webkitgtk6.0-devel hidapi-devel libusbx-devel systemd-devel \
+            upower libnotify hicolor-icon-theme
+
+      - name: Build .rpm package
+        run: bash packaging/rpm/build-rpm.sh dist/rpm
+
+      - name: Verify .rpm installation & CLI
+        run: |
+          dnf install -y ./dist/rpm/openinzone-*.rpm
+          openinzone --version
+
+      - name: Upload Fedora RPM artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: openinzone-fedora-rpm
+          path: dist/rpm/*.rpm
+
+  deb:
+    name: Deb (${{ matrix.target.name }})
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - name: ubuntu-24.04
+            image: ubuntu:24.04
+            tag: ubuntu24.04
+          - name: ubuntu-26.04
+            image: ubuntu:26.04
+            tag: ubuntu26.04
+          - name: ubuntu-26.10
+            image: ubuntu:26.10
+            tag: ubuntu26.10
+          - name: mint-22.3
+            image: linuxmintd/mint22.3-amd64
+            tag: mint22.3
+          - name: debian-13
+            image: debian:13
+            tag: debian13
+    container:
+      image: ${{ matrix.target.image }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Download built Linux binary
+        uses: actions/download-artifact@v6
+        with:
+          name: openinzone-linux-x86_64-bin
+          path: dist/bin
+
+      - name: Install packaging & verification dependencies
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            dpkg-dev ca-certificates libgtk-4-1 libwebkitgtk-6.0-4 libhidapi-hidraw0 libusb-1.0-0 libudev1
+
+      - name: Build .deb package
+        run: |
+          chmod +x dist/bin/openinzone
+          bash packaging/deb/build-deb.sh "${{ matrix.target.tag }}" dist/deb dist/bin/openinzone
+
+      - name: Verify .deb installation & CLI
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get install -y --no-install-recommends ./dist/deb/openinzone_*.deb
+          openinzone --version
+
+      - name: Upload Deb artifact (${{ matrix.target.name }})
+        uses: actions/upload-artifact@v6
+        with:
+          name: openinzone-deb-${{ matrix.target.name }}
+          path: dist/deb/*.deb
+
+  appimage:
+    name: AppImage (x86_64)
+    needs: test
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Download built Linux binary
+        uses: actions/download-artifact@v6
+        with:
+          name: openinzone-linux-x86_64-bin
+          path: dist/bin
+
+      - name: Install runtime & AppImage tools
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            binutils file wget ca-certificates libgtk-4-1 libwebkitgtk-6.0-4 libhidapi-hidraw0 libusb-1.0-0 libudev1
+
+      - name: Build AppImage
+        run: |
+          chmod +x dist/bin/openinzone
+          bash packaging/appimage/build-appimage.sh dist/appimage dist/bin/openinzone
+
+      - name: Upload AppImage artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: openinzone-appimage-x86_64
+          path: dist/appimage/*.AppImage
+
+  flatpak:
+    name: Flatpak (x86_64)
+    needs: test
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-47
+      options: --privileged
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Download built Linux binary
+        uses: actions/download-artifact@v6
+        with:
+          name: openinzone-linux-x86_64-bin
+          path: build
+
+      - name: Add Flathub remote & prepare binary
+        run: |
+          chmod +x build/openinzone
+          flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Read OpenINZONE version
+        id: ver
+        run: |
+          pkgver="$(grep -E '^pkgver=' packaging/arch/PKGBUILD | cut -d= -f2 | tr -d '[:space:]')"
+          echo "version=${pkgver}" >> "$GITHUB_OUTPUT"
+
+      - name: Build Flatpak bundle
+        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: OpenINZONE-${{ steps.ver.outputs.version }}-x86_64.flatpak
+          manifest-path: packaging/flatpak/io.github.Arkanista.OpenINZONE.yml
+          build-bundle: true
+          cache-key: flatpak-gnome-47
+
+      - name: Upload Flatpak bundle artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: openinzone-flatpak-x86_64
+          path: OpenINZONE-*.flatpak
+
+  kde-plasmoid:
+    name: KDE Plasma 6 Plasmoid
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build .plasmoid package
+        run: bash packaging/plasmoid/build-plasmoid.sh dist/plasmoid
+
+      - name: Smoke-test plasmoid archive & helper script
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, tempfile, zipfile, glob, sys
+          pkgs = glob.glob("dist/plasmoid/OpenINZONE-*-plasma6.plasmoid")
+          assert len(pkgs) == 1, f"Expected 1 plasmoid, got {pkgs}"
+          with tempfile.TemporaryDirectory() as tmp:
+              with zipfile.ZipFile(pkgs[0]) as zf:
+                  zf.extractall(tmp)
+              out = subprocess.check_output(
+                  [sys.executable, f"{tmp}/contents/code/openinzone_plasmoid_helper.py", "--status"],
+                  text=True,
+              )
+              data = json.loads(out)
+              assert data["schema"] == 1
+              assert "battery" in data and "audio" in data
+              print("Helper smoke test OK:", data["status_code"])
+          PY
+
+      - name: Upload KDE Plasma 6 Plasmoid artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: openinzone-kde-plasmoid
+          path: dist/plasmoid/*.plasmoid
+
+  release:
+    name: Publish GitHub Release
+    needs: [arch-pacman, fedora-rpm, deb, appimage, flatpak, kde-plasmoid]
+    if: >-
+      startsWith(github.ref, 'refs/tags/openinzone-v') ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Read OpenINZONE version
+        id: ver
+        run: |
+          pkgver="$(grep -E '^pkgver=' packaging/arch/PKGBUILD | cut -d= -f2 | tr -d '[:space:]')"
+          pkgrel="$(grep -E '^pkgrel=' packaging/arch/PKGBUILD | cut -d= -f2 | tr -d '[:space:]')"
+          echo "version=${pkgver}" >> "$GITHUB_OUTPUT"
+          echo "tag=openinzone-v${pkgver}-${pkgrel}" >> "$GITHUB_OUTPUT"
+
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v6
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Collect release bundle & SHA256SUMS.txt
+        run: |
+          rm -f release-assets/openinzone
+          cp packaging/linux/99-openinzone.rules release-assets/99-openinzone.rules
+          (cd release-assets && sha256sum * > SHA256SUMS.txt)
+          ls -la release-assets
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: OpenINZONE ${{ steps.ver.outputs.tag }}
+          generate_release_notes: true
+          overwrite_files: true
+          make_latest: true
+          files: release-assets/*

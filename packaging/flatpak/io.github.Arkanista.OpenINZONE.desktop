@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=OpenINZONE
+GenericName=Sony INZONE Controller
+Comment=Linux controller for Sony INZONE devices
+Exec=openinzone
+Icon=io.github.Arkanista.OpenINZONE
+Terminal=false
+Categories=AudioVideo;Audio;Settings;HardwareSettings;
+StartupWMClass=OpenINZONE
+Keywords=Sony;INZONE;Headset;Buds;ANC;EQ;Battery;

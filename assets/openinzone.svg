@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#191926"/>
+      <stop offset="100%" stop-color="#0C0C12"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9A82FF"/>
+      <stop offset="100%" stop-color="#6A45FF"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Obsidian rounded squircle -->
+  <rect x="4" y="4" width="92" height="92" rx="22" fill="url(#bgGrad)" stroke="#2E2A48" stroke-width="2.5"/>
+
+  <!-- Electric Violet INZONE acoustic arc -->
+  <path d="M 24 56 A 26 26 0 1 1 76 56" fill="none" stroke="url(#accentGrad)" stroke-width="6.5" stroke-linecap="round"/>
+
+  <!-- Inner earcup / driver capsules -->
+  <rect x="19" y="49" width="13" height="24" rx="6.5" fill="#F5F5F7"/>
+  <rect x="68" y="49" width="13" height="24" rx="6.5" fill="#F5F5F7"/>
+
+  <!-- Subtle INZONE violet center pulse bars -->
+  <line x1="41" y1="62" x2="41" y2="54" stroke="#9A82FF" stroke-width="4.5" stroke-linecap="round"/>
+  <line x1="50" y1="65" x2="50" y2="48" stroke="#7B5CFF" stroke-width="4.5" stroke-linecap="round"/>
+  <line x1="59" y1="62" x2="59" y2="54" stroke="#9A82FF" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

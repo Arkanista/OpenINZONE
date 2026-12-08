@@ -187,6 +187,9 @@ func (s *Service) GetDeviceState(index int) (*DeviceState, error) {
 	}
 	info := summarizeDevice(index, base)
 	state := &DeviceState{Device: info, Warnings: []string{}}
+	defer func() {
+		updateBridgeFromDeviceState(state)
+	}()
 	if usb.IsLegacySerialHeadset(base.ProductID) {
 		model, batt, fw, serialState, err := readLegacySerialHeadsetState(base)
 		if err != nil {
@@ -442,6 +445,7 @@ func (s *Service) SetAmbient(index int, mode int, level int, voiceFocus bool) er
 		return err
 	}
 	raw := percentRawByte(level)
+	var applyErr error
 	if base, ok, err := legacyDeviceByIndex(index); err != nil {
 		return err
 	} else if ok {
@@ -449,14 +453,19 @@ func (s *Service) SetAmbient(index int, mode int, level int, voiceFocus bool) er
 		if voiceFocus {
 			vf = 1
 		}
-		return withLegacySerialSet(base, protocol.EvtAmbSetting, []byte{byte(mode), raw, pct, vf})
+		applyErr = withLegacySerialSet(base, protocol.EvtAmbSetting, []byte{byte(mode), raw, pct, vf})
+	} else {
+		applyErr = withHeadset(index, func(dev *hid.Device, info DeviceSummary) error {
+			if info.IsBuds {
+				return airoha.OpenBuds(dev).SetAmbient(byte(mode), pct, voiceFocus)
+			}
+			return protocol.SetAmbient(dev, byte(mode), raw, pct, voiceFocus)
+		})
 	}
-	return withHeadset(index, func(dev *hid.Device, info DeviceSummary) error {
-		if info.IsBuds {
-			return airoha.OpenBuds(dev).SetAmbient(byte(mode), pct, voiceFocus)
-		}
-		return protocol.SetAmbient(dev, byte(mode), raw, pct, voiceFocus)
-	})
+	if applyErr == nil {
+		updateBridgeAmbient(mode, level, voiceFocus)
+	}
+	return applyErr
 }
 
 func (s *Service) SetSurround(index int, enabled bool) error {

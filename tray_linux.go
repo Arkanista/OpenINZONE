@@ -3,12 +3,15 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"fmt"
 	"image"
 	_ "image/png"
 	"log"
+	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -187,6 +190,7 @@ type linuxTray struct {
 	props     *prop.Properties
 	menuProps *prop.Properties
 	iconPix   []sniPX
+	ipcLn     net.Listener
 
 	mu          sync.RWMutex
 	title       string
@@ -231,6 +235,7 @@ func startTray(app *application.App, window *application.WebviewWindow, service 
 		return t
 	}
 
+	t.startIPC()
 	go t.pollLoop()
 	return t
 }
@@ -239,10 +244,66 @@ func (t *linuxTray) Stop() {
 	t.stopOnce.Do(func() {
 		t.stopped.Store(true)
 		close(t.stopCh)
+		if t.ipcLn != nil {
+			_ = t.ipcLn.Close()
+		}
 		if t.conn != nil {
 			_ = t.conn.Close()
 		}
+		if t.service != nil {
+			t.service.ClearStatusSnapshot()
+		}
 	})
+}
+
+func (t *linuxTray) startIPC() {
+	sockPath := inzoneapp.SocketPath()
+	_ = os.MkdirAll(filepath.Dir(sockPath), 0o700)
+	_ = os.Remove(sockPath)
+	ln, err := net.Listen("unix", sockPath)
+	if err != nil {
+		log.Printf("openinzone IPC socket failed: %v", err)
+		return
+	}
+	_ = os.Chmod(sockPath, 0o600)
+	t.ipcLn = ln
+
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go t.handleIPCConn(c)
+		}
+	}()
+}
+
+func (t *linuxTray) handleIPCConn(c net.Conn) {
+	defer c.Close()
+	_ = c.SetDeadline(time.Now().Add(2 * time.Second))
+	scanner := bufio.NewScanner(c)
+	if !scanner.Scan() {
+		return
+	}
+	cmd := strings.TrimSpace(scanner.Text())
+	switch {
+	case cmd == "SHOW":
+		if t.window != nil {
+			application.InvokeAsync(func() {
+				t.window.Show().Focus()
+			})
+		}
+		t.TriggerRefresh()
+	case cmd == "REFRESH":
+		t.TriggerRefresh()
+	case strings.HasPrefix(cmd, "SET_ANC:"):
+		modeStr := strings.TrimPrefix(cmd, "SET_ANC:")
+		if t.service != nil {
+			_, _ = t.service.SetAmbientByName(modeStr)
+		}
+		t.TriggerRefresh()
+	}
 }
 
 func (t *linuxTray) TriggerRefresh() {
@@ -512,7 +573,7 @@ func (t *linuxTray) refreshNow() {
 	if t.stopped.Load() {
 		return
 	}
-	snap := t.service.GetBatterySnapshot(0)
+	snap := t.service.SyncStatusForTray()
 	title, desc, menuLine := formatTrayBattery(snap, t.strings)
 
 	t.mu.Lock()

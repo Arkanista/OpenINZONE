@@ -1,0 +1,34 @@
+id: io.github.Arkanista.OpenINZONE
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+command: openinzone
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=all
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.freedesktop.login1
+  - --filesystem=xdg-config/autostart:create
+modules:
+  - name: hidapi
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DBUILD_SHARED_LIBS=ON
+    sources:
+      - type: archive
+        url: https://github.com/libusb/hidapi/archive/refs/tags/hidapi-0.14.0.tar.gz
+        sha256: a5714234abe6e1f53647dd8cba7d69f65f71c558b7896ed218864ffcf405bcbd7
+  - name: openinzone
+    buildsystem: simple
+    build-commands:
+      - install -Dm 755 build/openinzone /app/bin/openinzone
+      - install -Dm 644 packaging/linux/99-openinzone.rules /app/share/openinzone/99-openinzone.rules
+      - install -Dm 644 packaging/flatpak/io.github.Arkanista.OpenINZONE.desktop /app/share/applications/io.github.Arkanista.OpenINZONE.desktop
+      - install -Dm 644 assets/openinzone.svg /app/share/icons/hicolor/scalable/apps/io.github.Arkanista.OpenINZONE.svg
+      - install -Dm 644 packaging/flatpak/io.github.Arkanista.OpenINZONE.metainfo.xml /app/share/metainfo/io.github.Arkanista.OpenINZONE.metainfo.xml
+    sources:
+      - type: dir
+        path: ../..

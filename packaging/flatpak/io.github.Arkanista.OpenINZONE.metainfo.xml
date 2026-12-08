@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.Arkanista.OpenINZONE</id>
+  <name>OpenINZONE</name>
+  <summary>Unofficial Linux controller for Sony INZONE headsets, earbuds, mice, and keyboards</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.arkanista">
+    <name>Arkanista</name>
+  </developer>
+  <url type="homepage">https://github.com/Arkanista/OpenINZONE</url>
+  <url type="bugtracker">https://github.com/Arkanista/OpenINZONE/issues</url>
+  <launchable type="desktop-id">io.github.Arkanista.OpenINZONE.desktop</launchable>
+  <description>
+    <p>
+      OpenINZONE is a native Linux USB-HID/serial controller for Sony INZONE
+      headphones, INZONE Buds, mice, and keyboards. Monitor per-earbud and case
+      battery levels, switch Noise Canceling and Ambient modes, tune EQ presets,
+      and receive desktop battery notifications without relying on Windows software.
+    </p>
+  </description>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="0.1.0" date="2026-12-08" />
+  </releases>
+</component>

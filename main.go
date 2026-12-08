@@ -2,8 +2,11 @@ package main
 
 import (
 	"embed"
+	"encoding/json"
 	"flag"
+	"fmt"
 	"log"
+	"os"
 	"sync/atomic"
 
 	inzoneapp "github.com/Arkanista/OpenINZONE/internal/app"
@@ -20,9 +23,42 @@ var appIcon []byte
 
 func main() {
 	startInTray := flag.Bool("tray", false, "Start minimized in the system tray")
+	showVersion := flag.Bool("version", false, "Print version and exit")
+	statusJSON := flag.Bool("status-json", false, "Print live device status JSON snapshot and exit")
+	setAncMode := flag.String("set-anc", "", "Set ANC/Ambient mode (anc, ambient, custom, off) and exit")
 	flag.Parse()
 
+	if *showVersion {
+		fmt.Printf("OpenINZONE %s\n", inzoneapp.AppVersion)
+		return
+	}
+
 	service := inzoneapp.NewService()
+
+	if *statusJSON {
+		st := service.RefreshPlasmoidStatus(false)
+		raw, err := json.Marshal(st)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Println(string(raw))
+		return
+	}
+
+	if *setAncMode != "" {
+		canonical, err := service.SetAmbientByName(*setAncMode)
+		resp := map[string]any{"ok": err == nil, "via": "probe", "mode": canonical}
+		if err != nil {
+			resp["error"] = err.Error()
+		}
+		raw, _ := json.Marshal(resp)
+		fmt.Println(string(raw))
+		if err != nil {
+			os.Exit(1)
+		}
+		return
+	}
+
 	var quitting atomic.Bool
 
 	app := application.New(application.Options{
@@ -66,6 +102,7 @@ func main() {
 		if tray != nil {
 			tray.Stop()
 		}
+		service.ClearStatusSnapshot()
 		app.Quit()
 	}
 
@@ -88,6 +125,7 @@ func main() {
 		if tray != nil {
 			tray.Stop()
 		}
+		service.ClearStatusSnapshot()
 	}()
 
 	if err := app.Run(); err != nil {

@@ -3,6 +3,9 @@ docs/INZONEHub_Setup_*.exe
 .idea
 /inzone
 /linzone-hub
+/openinzone
+/dist/
+**/__pycache__/
 /frontend/dist/
 /frontend/node_modules/
 /bin/
