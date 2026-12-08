@@ -176,12 +176,17 @@
           const snap = await Service.GetBatterySnapshot(device.index);
           if (!snap?.Connected) continue;
 
+          if (device.index === selectedIndex && deviceState && (snap.Battery.left || snap.Battery.right || snap.Battery.case || snap.Battery.headset)) {
+            deviceState = { ...deviceState, battery: snap.Battery };
+            lastUpdated = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          }
+
           const cells = device.isBuds
             ? [['left', 'Left earbud', snap.Battery.left], ['right', 'Right earbud', snap.Battery.right]] as const
             : [['headset', 'Headset', snap.Battery.headset]] as const;
           for (const [side, label, cell] of cells) {
             if (!cell || cell.percent < 0 || cell.percent > 100) continue;
-            const observationKey = `${device.serial || device.path}:${side}`;
+            const observationKey = `${device.serial || device.model}:${side}`;
             const previousPercent = batteryObservations[observationKey];
             const crossedThresholds = previousPercent === undefined
               ? [batteryThreshold(cell.percent)].filter((threshold): threshold is number => threshold !== null)
@@ -335,8 +340,15 @@
     try {
       const nextState = await Service.GetDeviceState(selectedIndex);
       if (requestId !== stateRequestId) return;
-      deviceState = nextState;
-      lastUpdated = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const hasBattery = Boolean(nextState?.battery?.left || nextState?.battery?.right || nextState?.battery?.case || nextState?.battery?.headset);
+      if (silent && !hasBattery && deviceState && nextState) {
+        deviceState = { ...nextState, battery: deviceState.battery };
+      } else {
+        deviceState = nextState;
+      }
+      if (hasBattery || !silent) {
+        lastUpdated = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
       if (!silent) {
         syncControls(nextState);
         setMessage('已讀取 {model}', { model: nextState?.device.model ?? 'device' });
@@ -461,14 +473,30 @@
     }
     void refreshDevices();
 
+    const refreshOnVisible = () => {
+      if (document.hidden || loading) return;
+      if (devices.length === 0) {
+        void refreshDevices();
+      } else {
+        void refreshState(true);
+      }
+    };
+    document.addEventListener('visibilitychange', refreshOnVisible);
+    window.addEventListener('focus', refreshOnVisible);
+
     const timer = window.setInterval(() => {
-      if (devices.length > 0 && !loading && !document.hidden) {
+      if (loading || document.hidden) return;
+      if (devices.length === 0) {
+        void refreshDevices();
+      } else {
         void refreshState(true);
       }
     }, 25000);
     batteryPollTimer = window.setInterval(() => void checkBatteryNotifications(), batteryPollIntervalSeconds * 1000);
     void checkBatteryNotifications();
     return () => {
+      document.removeEventListener('visibilitychange', refreshOnVisible);
+      window.removeEventListener('focus', refreshOnVisible);
       window.clearInterval(timer);
       if (batteryPollTimer !== undefined) {
         window.clearInterval(batteryPollTimer);
@@ -500,22 +528,38 @@
       {/if}
       {#if kind === 'case'}
         <!-- Sony INZONE Buds rounded pebble charging case -->
-        <rect x="35" y="21" width="26" height="20" rx="6" fill="none" stroke={cell ? '#D8D8E6' : '#6A6A78'} stroke-width="2" />
-        <line x1="36" y1="29" x2="60" y2="29" stroke={cell ? '#7B5CFF' : '#555564'} stroke-width="1.6" stroke-linecap="round" />
-        <circle cx="48" cy="34.5" r="1.6" fill={cell ? '#7B5CFF' : '#555564'} />
-      {:else if kind === 'left'}
-        <!-- Sony INZONE Buds Left rounded stemless capsule -->
-        <rect x="40" y="21" width="13" height="19" rx="6.5" fill="none" stroke={cell ? '#D8D8E6' : '#6A6A78'} stroke-width="2" />
-        <circle cx="52.5" cy="29" r="3" fill="none" stroke={cell ? '#7B5CFF' : '#555564'} stroke-width="1.7" />
-      {:else if kind === 'right'}
-        <!-- Sony INZONE Buds Right rounded stemless capsule -->
-        <rect x="43" y="21" width="13" height="19" rx="6.5" fill="none" stroke={cell ? '#D8D8E6' : '#6A6A78'} stroke-width="2" />
-        <circle cx="43.5" cy="29" r="3" fill="none" stroke={cell ? '#7B5CFF' : '#555564'} stroke-width="1.7" />
+        <rect
+          x="34.5"
+          y="21"
+          width="27"
+          height="20.5"
+          rx="7.5"
+          fill={cell ? 'rgba(216,216,230,0.08)' : 'rgba(106,106,120,0.06)'}
+          stroke={cell ? '#D8D8E6' : '#6A6A78'}
+          stroke-width="1.8"
+        />
+        <line x1="35" y1="29" x2="61" y2="29" stroke={cell ? '#D8D8E6' : '#6A6A78'} stroke-width="1.4" />
+        <rect x="44.2" y="27.8" width="7.6" height="2.4" rx="1.2" fill={cell ? '#7B5CFF' : '#555564'} />
+        <circle cx="48" cy="35" r="1.4" fill={cell ? '#7B5CFF' : '#555564'} />
+      {:else if kind === 'left' || kind === 'right'}
+        <!-- Sony INZONE Buds sculpted ergonomic shell + silicone ear tip -->
+        <g transform={kind === 'right' ? 'translate(96 0) scale(-1 1)' : undefined}>
+          <path
+            d="M44.5 21 C39.7 21 37.5 24.4 37.5 29.2 C37.5 34.8 40.3 41.8 44.7 41.8 C47.3 41.8 48.7 39.5 48.9 36.2 V31.1 H51.8 V32.8 C55.9 32.8 58.5 31.0 58.5 28.7 C58.5 26.4 55.9 24.6 51.8 24.6 V26.3 H48.9 V24.8 C48.7 22.3 47.1 21 44.5 21 Z"
+            fill={cell ? 'rgba(216,216,230,0.08)' : 'rgba(106,106,120,0.06)'}
+            stroke={cell ? '#D8D8E6' : '#6A6A78'}
+            stroke-width="1.8"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          />
+          <line x1="51.8" y1="25.6" x2="51.8" y2="31.8" stroke={cell ? '#7B5CFF' : '#555564'} stroke-width="1.6" stroke-linecap="round" />
+          <line x1="42.5" y1="25.8" x2="42.5" y2="31.4" stroke={cell ? '#7B5CFF' : '#555564'} stroke-width="2" stroke-linecap="round" />
+        </g>
       {:else}
         <!-- Over-ear INZONE headset arc -->
-        <path d="M35 34 v-3 a13 13 0 0 1 26 0 v3" fill="none" stroke={cell ? '#D8D8E6' : '#6A6A78'} stroke-width="2" stroke-linecap="round" />
-        <rect x="33" y="32" width="5" height="10" rx="2.5" fill="none" stroke={cell ? '#7B5CFF' : '#555564'} stroke-width="1.8" />
-        <rect x="58" y="32" width="5" height="10" rx="2.5" fill="none" stroke={cell ? '#7B5CFF' : '#555564'} stroke-width="1.8" />
+        <path d="M35.5 32.5 v-1.5 a12.5 12.5 0 0 1 25 0 v1.5" fill="none" stroke={cell ? '#D8D8E6' : '#6A6A78'} stroke-width="1.9" stroke-linecap="round" />
+        <rect x="33" y="32" width="5" height="9.5" rx="2.5" fill={cell ? 'rgba(123,92,255,0.22)' : 'rgba(85,85,100,0.12)'} stroke={cell ? '#7B5CFF' : '#555564'} stroke-width="1.8" />
+        <rect x="58" y="32" width="5" height="9.5" rx="2.5" fill={cell ? 'rgba(123,92,255,0.22)' : 'rgba(85,85,100,0.12)'} stroke={cell ? '#7B5CFF' : '#555564'} stroke-width="1.8" />
       {/if}
       <text
         x="48"

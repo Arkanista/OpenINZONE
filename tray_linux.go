@@ -410,7 +410,48 @@ func (t *linuxTray) initDBus() error {
 	_, _ = conn.RequestName(busName, dbus.NameFlagDoNotQueue)
 	t.registerWatcher()
 	go t.watchWatcher()
+	go t.watchSleepResume()
 	return nil
+}
+
+func (t *linuxTray) watchSleepResume() {
+	sysConn, err := dbus.ConnectSystemBus()
+	if err != nil {
+		return
+	}
+	defer func() { _ = sysConn.Close() }()
+
+	if err := sysConn.AddMatchSignal(
+		dbus.WithMatchObjectPath("/org/freedesktop/login1"),
+		dbus.WithMatchInterface("org.freedesktop.login1.Manager"),
+		dbus.WithMatchMember("PrepareForSleep"),
+	); err != nil {
+		return
+	}
+
+	sc := make(chan *dbus.Signal, 4)
+	sysConn.Signal(sc)
+	for {
+		select {
+		case sig := <-sc:
+			if sig == nil {
+				return
+			}
+			if len(sig.Body) >= 1 {
+				if goingToSleep, ok := sig.Body[0].(bool); ok && !goingToSleep {
+					select {
+					case <-time.After(1500 * time.Millisecond):
+						t.registerWatcher()
+						t.TriggerRefresh()
+					case <-t.stopCh:
+						return
+					}
+				}
+			}
+		case <-t.stopCh:
+			return
+		}
+	}
 }
 
 func (t *linuxTray) registerWatcher() {
@@ -572,6 +613,7 @@ func (t *linuxTray) toggleWindow() {
 			return
 		}
 		t.window.Show().Focus()
+		t.TriggerRefresh()
 	})
 }
 
