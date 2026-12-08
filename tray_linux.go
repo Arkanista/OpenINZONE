@@ -3,7 +3,6 @@
 package main
 
 import (
-	"bufio"
 	"bytes"
 	"fmt"
 	"image"
@@ -11,17 +10,14 @@ import (
 	"log"
 	"net"
 	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	inzoneapp "github.com/Arkanista/OpenINZONE/internal/app"
 	"github.com/godbus/dbus/v5"
 	"github.com/godbus/dbus/v5/introspect"
 	"github.com/godbus/dbus/v5/prop"
-	inzoneapp "github.com/Arkanista/OpenINZONE/internal/app"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -36,17 +32,6 @@ const (
 	repoGitHubURL    = "https://github.com/Arkanista/OpenINZONE"
 )
 
-const (
-	menuIDRoot       int32 = 0
-	menuIDStatus     int32 = 1
-	menuIDToggle     int32 = 2
-	menuIDRefresh    int32 = 3
-	menuIDSeparator1 int32 = 4
-	menuIDSeparator2 int32 = 5
-	menuIDQuit       int32 = 6
-	menuIDGitHub     int32 = 7
-)
-
 type sniPX struct {
 	W   int32
 	H   int32
@@ -58,132 +43,6 @@ type sniToolTip struct {
 	V1 []sniPX
 	V2 string
 	V3 string
-}
-
-type dbusMenuLayout struct {
-	V0 int32
-	V1 map[string]dbus.Variant
-	V2 []dbus.Variant
-}
-
-type dbusMenuGroupProp struct {
-	V0 int32
-	V1 map[string]dbus.Variant
-}
-
-type dbusMenuEvent struct {
-	V0 int32
-	V1 string
-	V2 dbus.Variant
-	V3 uint32
-}
-
-type trayStrings struct {
-	readingStatus       string
-	readingTooltip      string
-	noDeviceTitle       string
-	noDeviceDesc        string
-	noDeviceMenu        string
-	leftShort           string
-	rightShort          string
-	caseShort           string
-	leftLabel           string
-	rightLabel          string
-	caseLabel           string
-	batteryLabel        string
-	sleepingDesc        string
-	sleepingShort       string
-	cachedNote          string
-	noReadShort         string
-	noHeadsetReplyDesc  string
-	toggleWindowLabel   string
-	refreshBatteryLabel string
-	githubRepoLabel     string
-	quitLabel           string
-}
-
-func detectTrayStrings() trayStrings {
-	locale := ""
-	for _, env := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
-		if v := strings.TrimSpace(os.Getenv(env)); v != "" {
-			locale = strings.ToLower(v)
-			break
-		}
-	}
-	switch {
-	case strings.HasPrefix(locale, "pl"):
-		return trayStrings{
-			readingStatus:       "Bateria: odczytywanie...",
-			readingTooltip:      "Odczytywanie stanu baterii...",
-			noDeviceTitle:       "OpenINZONE — brak urządzenia",
-			noDeviceDesc:        "Nie wykryto podłączonych słuchawek INZONE.",
-			noDeviceMenu:        "Brak podłączonego urządzenia",
-			leftShort:           "L",
-			rightShort:          "P",
-			caseShort:           "Etui",
-			leftLabel:           "Lewa",
-			rightLabel:          "Prawa",
-			caseLabel:           "Etui",
-			batteryLabel:        "Bateria",
-			sleepingDesc:        "Słuchawki uśpione lub poza zasięgiem dongla.",
-			sleepingShort:       "brak odczytu (uśpione)",
-			cachedNote:          "\n(ostatni znany odczyt z jądra)",
-			noReadShort:         "brak odczytu",
-			noHeadsetReplyDesc:  "Brak odpowiedzi baterii z urządzenia.",
-			toggleWindowLabel:   "Pokaż / Ukryj okno",
-			refreshBatteryLabel: "Odśwież baterię",
-			githubRepoLabel:     "Repozytorium GitHub",
-			quitLabel:           "Zakończ",
-		}
-	case strings.HasPrefix(locale, "zh"):
-		return trayStrings{
-			readingStatus:       "電量：讀取中...",
-			readingTooltip:      "正在讀取電池狀態...",
-			noDeviceTitle:       "OpenINZONE — 未連接裝置",
-			noDeviceDesc:        "未偵測到支援的 INZONE 裝置。",
-			noDeviceMenu:        "未連接裝置",
-			leftShort:           "L",
-			rightShort:          "R",
-			caseShort:           "充電盒",
-			leftLabel:           "左耳",
-			rightLabel:          "右耳",
-			caseLabel:           "充電盒",
-			batteryLabel:        "電量",
-			sleepingDesc:        "耳機已休眠或不在接收器範圍內。",
-			sleepingShort:       "無法讀取（休眠中）",
-			cachedNote:          "\n（核心快取的最後讀值）",
-			noReadShort:         "無法讀取",
-			noHeadsetReplyDesc:  "裝置未回傳電量資訊。",
-			toggleWindowLabel:   "顯示 / 隱藏視窗",
-			refreshBatteryLabel: "重新讀取電量",
-			githubRepoLabel:     "GitHub 儲存庫",
-			quitLabel:           "結束",
-		}
-	default:
-		return trayStrings{
-			readingStatus:       "Battery: reading...",
-			readingTooltip:      "Reading battery status...",
-			noDeviceTitle:       "OpenINZONE — no device",
-			noDeviceDesc:        "No connected Sony INZONE device detected.",
-			noDeviceMenu:        "No connected device",
-			leftShort:           "L",
-			rightShort:          "R",
-			caseShort:           "Case",
-			leftLabel:           "Left",
-			rightLabel:          "Right",
-			caseLabel:           "Case",
-			batteryLabel:        "Battery",
-			sleepingDesc:        "Earbuds are sleeping or out of dongle range.",
-			sleepingShort:       "unavailable (sleeping)",
-			cachedNote:          "\n(last known kernel reading)",
-			noReadShort:         "unavailable",
-			noHeadsetReplyDesc:  "No battery response from device.",
-			toggleWindowLabel:   "Show / Hide window",
-			refreshBatteryLabel: "Refresh battery",
-			githubRepoLabel:     "GitHub Repository",
-			quitLabel:           "Quit",
-		}
-	}
 }
 
 type linuxTray struct {
@@ -261,56 +120,6 @@ func (t *linuxTray) Stop() {
 			t.service.ClearStatusSnapshot()
 		}
 	})
-}
-
-func (t *linuxTray) startIPC() {
-	sockPath := inzoneapp.SocketPath()
-	_ = os.MkdirAll(filepath.Dir(sockPath), 0o700)
-	_ = os.Remove(sockPath)
-	ln, err := net.Listen("unix", sockPath)
-	if err != nil {
-		log.Printf("openinzone IPC socket failed: %v", err)
-		return
-	}
-	_ = os.Chmod(sockPath, 0o600)
-	t.ipcLn = ln
-
-	go func() {
-		for {
-			c, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			go t.handleIPCConn(c)
-		}
-	}()
-}
-
-func (t *linuxTray) handleIPCConn(c net.Conn) {
-	defer c.Close()
-	_ = c.SetDeadline(time.Now().Add(2 * time.Second))
-	scanner := bufio.NewScanner(c)
-	if !scanner.Scan() {
-		return
-	}
-	cmd := strings.TrimSpace(scanner.Text())
-	switch {
-	case cmd == "SHOW":
-		if t.window != nil {
-			application.InvokeAsync(func() {
-				t.window.Show().Focus()
-			})
-		}
-		t.TriggerRefresh()
-	case cmd == "REFRESH":
-		t.TriggerRefresh()
-	case strings.HasPrefix(cmd, "SET_ANC:"):
-		modeStr := strings.TrimPrefix(cmd, "SET_ANC:")
-		if t.service != nil {
-			_, _ = t.service.SetAmbientByName(modeStr)
-		}
-		t.TriggerRefresh()
-	}
 }
 
 func (t *linuxTray) TriggerRefresh() {
@@ -482,46 +291,6 @@ func (t *linuxTray) initDBus() error {
 	return nil
 }
 
-func (t *linuxTray) watchSleepResume() {
-	sysConn, err := dbus.ConnectSystemBus()
-	if err != nil {
-		return
-	}
-	defer func() { _ = sysConn.Close() }()
-
-	if err := sysConn.AddMatchSignal(
-		dbus.WithMatchObjectPath("/org/freedesktop/login1"),
-		dbus.WithMatchInterface("org.freedesktop.login1.Manager"),
-		dbus.WithMatchMember("PrepareForSleep"),
-	); err != nil {
-		return
-	}
-
-	sc := make(chan *dbus.Signal, 4)
-	sysConn.Signal(sc)
-	for {
-		select {
-		case sig := <-sc:
-			if sig == nil {
-				return
-			}
-			if len(sig.Body) >= 1 {
-				if goingToSleep, ok := sig.Body[0].(bool); ok && !goingToSleep {
-					select {
-					case <-time.After(1500 * time.Millisecond):
-						t.registerWatcher()
-						t.TriggerRefresh()
-					case <-t.stopCh:
-						return
-					}
-				}
-			}
-		case <-t.stopCh:
-			return
-		}
-	}
-}
-
 func (t *linuxTray) registerWatcher() {
 	if t.conn == nil || t.stopped.Load() {
 		return
@@ -581,6 +350,7 @@ func (t *linuxTray) refreshNow() {
 		return
 	}
 	snap := t.service.SyncStatusForTray()
+	t.service.MaybeNotifyBattery(snap)
 	title, desc, menuLine := formatTrayBattery(snap, t.strings)
 
 	t.mu.Lock()
@@ -623,10 +393,9 @@ func formatTrayBattery(snap inzoneapp.BatterySnapshot, strs trayStrings) (title 
 	if !snap.Connected {
 		return strs.noDeviceTitle, strs.noDeviceDesc, strs.noDeviceMenu
 	}
-
 	formatCell := func(label string, cell *inzoneapp.BatteryCell) string {
 		if cell == nil {
-			return label + ": N/A"
+			return fmt.Sprintf("%s: --", label)
 		}
 		if cell.Status == 1 {
 			return fmt.Sprintf("%s: %d%% ⚡", label, cell.Percent)
@@ -701,173 +470,6 @@ func (t *linuxTray) ContextMenu(_, _ int32) *dbus.Error {
 
 func (t *linuxTray) Scroll(_ int32, _ string) *dbus.Error {
 	return nil
-}
-
-func (t *linuxTray) menuItemsLocked() []dbusMenuLayout {
-	return []dbusMenuLayout{
-		{
-			V0: menuIDStatus,
-			V1: map[string]dbus.Variant{
-				"label":   dbus.MakeVariant(t.statusLabel),
-				"enabled": dbus.MakeVariant(false),
-				"visible": dbus.MakeVariant(true),
-			},
-			V2: []dbus.Variant{},
-		},
-		{
-			V0: menuIDSeparator1,
-			V1: map[string]dbus.Variant{
-				"type":    dbus.MakeVariant("separator"),
-				"visible": dbus.MakeVariant(true),
-			},
-			V2: []dbus.Variant{},
-		},
-		{
-			V0: menuIDToggle,
-			V1: map[string]dbus.Variant{
-				"label":   dbus.MakeVariant(t.strings.toggleWindowLabel),
-				"enabled": dbus.MakeVariant(true),
-				"visible": dbus.MakeVariant(true),
-			},
-			V2: []dbus.Variant{},
-		},
-		{
-			V0: menuIDRefresh,
-			V1: map[string]dbus.Variant{
-				"label":   dbus.MakeVariant(t.strings.refreshBatteryLabel),
-				"enabled": dbus.MakeVariant(true),
-				"visible": dbus.MakeVariant(true),
-			},
-			V2: []dbus.Variant{},
-		},
-		{
-			V0: menuIDGitHub,
-			V1: map[string]dbus.Variant{
-				"label":   dbus.MakeVariant(t.strings.githubRepoLabel),
-				"enabled": dbus.MakeVariant(true),
-				"visible": dbus.MakeVariant(true),
-			},
-			V2: []dbus.Variant{},
-		},
-		{
-			V0: menuIDSeparator2,
-			V1: map[string]dbus.Variant{
-				"type":    dbus.MakeVariant("separator"),
-				"visible": dbus.MakeVariant(true),
-			},
-			V2: []dbus.Variant{},
-		},
-		{
-			V0: menuIDQuit,
-			V1: map[string]dbus.Variant{
-				"label":   dbus.MakeVariant(t.strings.quitLabel),
-				"enabled": dbus.MakeVariant(true),
-				"visible": dbus.MakeVariant(true),
-			},
-			V2: []dbus.Variant{},
-		},
-	}
-}
-
-func (t *linuxTray) GetLayout(parentID int32, _ int32, _ []string) (uint32, dbusMenuLayout, *dbus.Error) {
-	t.mu.RLock()
-	defer t.mu.RUnlock()
-
-	if parentID != menuIDRoot {
-		for _, item := range t.menuItemsLocked() {
-			if item.V0 == parentID {
-				return t.menuRev, item, nil
-			}
-		}
-		return t.menuRev, dbusMenuLayout{V0: parentID, V1: map[string]dbus.Variant{}, V2: []dbus.Variant{}}, nil
-	}
-
-	items := t.menuItemsLocked()
-	children := make([]dbus.Variant, 0, len(items))
-	for i := range items {
-		itemCopy := items[i]
-		children = append(children, dbus.MakeVariant(&itemCopy))
-	}
-	return t.menuRev, dbusMenuLayout{
-		V0: menuIDRoot,
-		V1: map[string]dbus.Variant{"children-display": dbus.MakeVariant("submenu")},
-		V2: children,
-	}, nil
-}
-
-func (t *linuxTray) GetGroupProperties(ids []int32, _ []string) ([]dbusMenuGroupProp, *dbus.Error) {
-	t.mu.RLock()
-	defer t.mu.RUnlock()
-
-	items := t.menuItemsLocked()
-	byID := make(map[int32]map[string]dbus.Variant, len(items))
-	for _, it := range items {
-		byID[it.V0] = it.V1
-	}
-	out := make([]dbusMenuGroupProp, 0, len(ids))
-	for _, id := range ids {
-		if props, ok := byID[id]; ok {
-			out = append(out, dbusMenuGroupProp{V0: id, V1: props})
-		}
-	}
-	return out, nil
-}
-
-func (t *linuxTray) GetProperty(id int32, name string) (dbus.Variant, *dbus.Error) {
-	t.mu.RLock()
-	defer t.mu.RUnlock()
-
-	for _, it := range t.menuItemsLocked() {
-		if it.V0 == id {
-			if v, ok := it.V1[name]; ok {
-				return v, nil
-			}
-		}
-	}
-	return dbus.Variant{}, nil
-}
-
-func (t *linuxTray) AboutToShow(id int32) (bool, *dbus.Error) {
-	if id == menuIDRoot {
-		t.TriggerRefresh()
-	}
-	return false, nil
-}
-
-func (t *linuxTray) AboutToShowGroup(_ []int32) ([]int32, []int32, *dbus.Error) {
-	t.TriggerRefresh()
-	return nil, nil, nil
-}
-
-func (t *linuxTray) handleMenuClick(id int32) {
-	switch id {
-	case menuIDToggle:
-		t.toggleWindow()
-	case menuIDRefresh:
-		t.TriggerRefresh()
-	case menuIDGitHub:
-		_ = exec.Command("xdg-open", repoGitHubURL).Start()
-	case menuIDQuit:
-		if t.onQuit != nil {
-			t.onQuit()
-		}
-	}
-}
-
-func (t *linuxTray) Event(id int32, eventID string, _ dbus.Variant, _ uint32) *dbus.Error {
-	if eventID == "clicked" {
-		t.handleMenuClick(id)
-	}
-	return nil
-}
-
-func (t *linuxTray) EventGroup(events []dbusMenuEvent) ([]int32, *dbus.Error) {
-	for _, ev := range events {
-		if ev.V1 == "clicked" {
-			t.handleMenuClick(ev.V0)
-		}
-	}
-	return nil, nil
 }
 
 func pngBytesToSNI(data []byte) (sniPX, error) {

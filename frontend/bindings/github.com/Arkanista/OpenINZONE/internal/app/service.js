@@ -82,6 +82,16 @@ export function ListDevices() {
 }
 
 /**
+ * MaybeNotifyBattery evaluates threshold crossings from a battery snapshot and sends
+ * Freedesktop alerts respecting BatteryNotifications and BypassDndNotifications settings.
+ * @param {$models.BatterySnapshot} snap
+ * @returns {$CancellablePromise<void>}
+ */
+export function MaybeNotifyBattery(snap) {
+    return $Call.ByID(86899741, snap);
+}
+
+/**
  * OpenExternalURL opens a validated https URL in the desktop default browser.
  * @param {string} rawURL
  * @returns {$CancellablePromise<void>}
@@ -352,6 +362,15 @@ export function SetSidetone(index, percent) {
  */
 export function SetSurround(index, enabled) {
     return $Call.ByID(1195655735, index, enabled);
+}
+
+/**
+ * SetUdevRules configures the canonical udev rules content (embedded from packaging/linux/99-openinzone.rules).
+ * @param {string} rules
+ * @returns {$CancellablePromise<void>}
+ */
+export function SetUdevRules(rules) {
+    return $Call.ByID(178535218, rules);
 }
 
 /**

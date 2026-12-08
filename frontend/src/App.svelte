@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import { Service } from '../bindings/github.com/Arkanista/OpenINZONE/internal/app/index.js';
   import { NotificationService } from '../bindings/github.com/wailsapp/wails/v3/pkg/services/notifications/index.js';
+  import BatteryRing, { type BatteryCell } from './components/BatteryRing.svelte';
+  import SettingsTab from './components/SettingsTab.svelte';
   import { translate, type Language } from './i18n';
 
   const authorURL = 'https://github.com/Arkanista';
@@ -21,7 +23,6 @@
   }
 
   type DeviceSummary = { index: number; path: string; model: string; product: string; manufacturer: string; serial: string; vendorId: number; productId: number; usagePage: number; usage: number; interface: number; kind: 'headset' | 'buds' | 'mouse' | 'keyboard' | string; isBuds: boolean };
-  type BatteryCell = { percent: number; status: number };
   type VolumeState = { mute: number; raw: number; percent: number };
   type AmbientState = { mode: number; ambientRaw: number; ambientPercent: number; voiceFocus: boolean };
   type MouseButtonState = { buttonIndex: number; typeDef: number; keyType: number; keyCode1: number; keyCode2: number };
@@ -41,10 +42,9 @@
   function t(text: string): string { return translate(language, text); }
 
   const eqBands = ['31.5', '63', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
-  const defaultBatteryPollIntervalSeconds = 300;
-  const minBatteryPollIntervalSeconds = 30;
+  const defaultBatteryPollIntervalSeconds = 60;
+  const minBatteryPollIntervalSeconds = 25;
   const maxBatteryPollIntervalSeconds = 3600;
-  const batteryAlertThresholds = [50, 25, 10] as const;
   const eqPresets = ['FLAT', 'BASS BOOST', 'MUSIC / VIDEO', 'FPS', 'CUSTOM'];
   const eqAxes = ['STANDARD', 'IMMERSION', 'VICTORY'];
   const tabs = ['Live', 'Profiles', 'Bluetooth', 'Buttons', 'Spatial', 'Settings'] as const;
@@ -94,6 +94,7 @@
   function changeLanguage() {
     localStorage.setItem('openinzone.language', language);
     document.documentElement.lang = language;
+    void persistAppSettings(true);
   }
   function messageText(): string {
     return t(message.key).replace(/\{(\w+)\}/g, (match, key: string) => {
@@ -117,35 +118,14 @@
   let savingAppSettings = $state(false);
   let batteryPollIntervalSeconds = $state(loadBatteryPollIntervalSeconds());
   let sendingTestNotification = $state(false);
-  let batteryObservations: Record<string, number> = loadBatteryObservations();
-  let batteryPollInProgress = false;
-  let batteryPollTimer: number | undefined;
   let liveTimers: Record<string, number> = {};
   let stateRequestId = 0;
-
-  const ringCircumference = 2 * Math.PI * 40;
 
   function pctStyle(value: number, min = 0, max = 100): string {
     const ratio = max > min ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100)) : 0;
     return `--pct: ${ratio}%`;
   }
   function hex(value: number): string { return `0x${value.toString(16).toUpperCase().padStart(4, '0')}`; }
-  function batteryColor(cell?: BatteryCell | null): string {
-    if (!cell) return '#464654';
-    if (cell.percent > 50) return '#22C55E';
-    if (cell.percent >= 20) return '#F59E0B';
-    return '#EF4444';
-  }
-  function ringDashOffset(cell?: BatteryCell | null): number {
-    if (!cell || cell.percent <= 0) return ringCircumference;
-    return ringCircumference * (1 - Math.min(100, cell.percent) / 100);
-  }
-  function batteryCardStatus(cell?: BatteryCell | null): { text: string; kind: 'charging' | 'low' | 'dim' | 'ok' } {
-    if (!cell) return { text: t('No data'), kind: 'dim' };
-    if (cell.status === 1) return { text: t('Charging'), kind: 'charging' };
-    if (cell.percent < 20) return { text: t('Low battery'), kind: 'low' };
-    return { text: t('Connected'), kind: 'ok' };
-  }
   function activeAncTitle(): string {
     return t(ancCards.find((c) => c.mode === Number(ambientMode))?.title ?? 'Off');
   }
@@ -162,27 +142,11 @@
     return Boolean(state?.warnings?.some((warning) => /permission|denied|拒絕|權限|hidraw/i.test(warning)));
   }
 
-  function loadBatteryObservations(): Record<string, number> {
-    try {
-      const saved = JSON.parse(readStorage('openinzone.battery-observations.v1', 'linzone.battery-observations.v1') ?? '{}') as Record<string, unknown>;
-      return Object.fromEntries(Object.entries(saved).filter(([, value]) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100)) as Record<string, number>;
-    } catch {
-      return {};
-    }
-  }
-
   function loadBatteryPollIntervalSeconds(): number {
     const saved = Number(readStorage('openinzone.battery-poll-interval-seconds', 'linzone.battery-poll-interval-seconds'));
     return Number.isInteger(saved) && saved >= minBatteryPollIntervalSeconds && saved <= maxBatteryPollIntervalSeconds
       ? saved
       : defaultBatteryPollIntervalSeconds;
-  }
-
-  function batteryThreshold(percent: number): number | null {
-    if (percent <= 10) return 10;
-    if (percent <= 25) return 25;
-    if (percent <= 50) return 50;
-    return null;
   }
 
   async function notifyDesktop(title: string, body: string, id: string) {
@@ -200,22 +164,28 @@
     }
   }
 
-  async function persistAppSettings() {
+  async function persistAppSettings(silent = false) {
     savingAppSettings = true;
     error = '';
     localStorage.setItem('openinzone.battery-notifications', String(batteryNotificationsEnabled));
+    localStorage.setItem('openinzone.battery-poll-interval-seconds', String(batteryPollIntervalSeconds));
     try {
       const saved = await Service.SaveAppSettings({
         closeToTray,
         launchAtLogin,
         batteryNotifications: batteryNotificationsEnabled,
         bypassDndNotifications,
+        batteryPollIntervalSeconds,
+        language,
       });
       closeToTray = saved.closeToTray;
       launchAtLogin = saved.launchAtLogin;
       batteryNotificationsEnabled = saved.batteryNotifications;
       bypassDndNotifications = saved.bypassDndNotifications;
-      setMessage('System settings saved');
+      batteryPollIntervalSeconds = saved.batteryPollIntervalSeconds;
+      if (!silent) {
+        setMessage('System settings saved');
+      }
     } catch (err) {
       error = `${t('Failed to save settings')}: ${String(err)}`;
     } finally {
@@ -223,66 +193,12 @@
     }
   }
 
-  async function checkBatteryNotifications() {
-    if (batteryPollInProgress || !batteryNotificationsEnabled) return;
-    batteryPollInProgress = true;
-    try {
-      const connectedDevices = await Service.ListDevices();
-      for (const device of connectedDevices) {
-        if (!device.isBuds && device.kind !== 'headset') continue;
-        try {
-          const snap = await Service.GetBatterySnapshot(device.index);
-          if (!snap?.Connected) continue;
-
-          if (device.index === selectedIndex && deviceState && (snap.Battery.left || snap.Battery.right || snap.Battery.case || snap.Battery.headset)) {
-            deviceState = { ...deviceState, battery: snap.Battery };
-            lastUpdated = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-          }
-
-          const cells = device.isBuds
-            ? [['left', 'Left earbud', snap.Battery.left], ['right', 'Right earbud', snap.Battery.right]] as const
-            : [['headset', 'Headset', snap.Battery.headset]] as const;
-          for (const [side, label, cell] of cells) {
-            if (!cell || cell.percent < 0 || cell.percent > 100) continue;
-            const observationKey = `${device.serial || device.model}:${side}`;
-            const previousPercent = batteryObservations[observationKey];
-            const crossedThresholds = previousPercent === undefined
-              ? [batteryThreshold(cell.percent)].filter((threshold): threshold is number => threshold !== null)
-              : batteryAlertThresholds.filter((threshold) => previousPercent > threshold && cell.percent <= threshold);
-            for (const threshold of crossedThresholds) {
-              await notifyDesktop(
-                `${t('Low headset battery')}: ${device.model}`,
-                `${t(label)}: ${cell.percent}% ${t('battery remaining')}`,
-                `battery-${observationKey}-${threshold}`,
-              );
-            }
-            batteryObservations[observationKey] = cell.percent;
-          }
-        } catch (err) {
-          error = `${t('Battery notification check failed for')} ${device.model}: ${String(err)}`;
-        }
-      }
-      localStorage.setItem('openinzone.battery-observations.v1', JSON.stringify(batteryObservations));
-    } catch (err) {
-      error = `${t('Battery notification check failed')}: ${String(err)}`;
-    } finally {
-      batteryPollInProgress = false;
-    }
-  }
-
-  function restartBatteryPolling() {
-    if (batteryPollTimer === undefined) return;
-    window.clearInterval(batteryPollTimer);
-    batteryPollTimer = window.setInterval(() => void checkBatteryNotifications(), batteryPollIntervalSeconds * 1000);
-  }
-
   function saveBatteryPollInterval() {
     const value = Number(batteryPollIntervalSeconds);
     batteryPollIntervalSeconds = Number.isFinite(value)
       ? Math.min(maxBatteryPollIntervalSeconds, Math.max(minBatteryPollIntervalSeconds, Math.round(value)))
       : defaultBatteryPollIntervalSeconds;
-    localStorage.setItem('openinzone.battery-poll-interval-seconds', String(batteryPollIntervalSeconds));
-    restartBatteryPolling();
+    void persistAppSettings();
   }
 
   async function sendTestNotification() {
@@ -382,6 +298,18 @@
     } catch (err) { error = String(err); } finally { loading = false; }
   }
 
+  function isInCaseStandby(): boolean {
+    const dev = activeDevice();
+    if (!dev || !deviceState || hasPermissionWarning(deviceState)) return false;
+    if (dev.kind === 'buds') {
+      return !deviceState.battery?.left && !deviceState.battery?.right;
+    }
+    if (dev.kind === 'headset' || dev.kind === 'legacy-headset') {
+      return !deviceState.battery?.headset && !deviceState.headphoneVolume;
+    }
+    return false;
+  }
+
   async function refreshState(silent = false) {
     if (!devices.length) return;
     const requestId = ++stateRequestId;
@@ -392,17 +320,13 @@
     try {
       const nextState = await Service.GetDeviceState(selectedIndex);
       if (requestId !== stateRequestId) return;
+      deviceState = nextState;
+      lastUpdated = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       const hasBattery = Boolean(nextState?.battery?.left || nextState?.battery?.right || nextState?.battery?.case || nextState?.battery?.headset);
-      if (silent && !hasBattery && deviceState && nextState) {
-        deviceState = { ...nextState, battery: deviceState.battery };
-      } else {
-        deviceState = nextState;
-      }
-      if (hasBattery || !silent) {
-        lastUpdated = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      if (!silent || hasBattery) {
+        syncControls(nextState);
       }
       if (!silent) {
-        syncControls(nextState);
         setMessage('已讀取 {model}', { model: nextState?.device.model ?? 'device' });
       }
     } catch (err) {
@@ -530,19 +454,15 @@
       bypassDndNotifications = cfg.bypassDndNotifications;
       const legacyNotif = readStorage('openinzone.battery-notifications', 'linzone.battery-notifications');
       batteryNotificationsEnabled = legacyNotif === null ? cfg.batteryNotifications : legacyNotif !== 'false';
+      if (cfg.batteryPollIntervalSeconds >= minBatteryPollIntervalSeconds && cfg.batteryPollIntervalSeconds <= maxBatteryPollIntervalSeconds) {
+        batteryPollIntervalSeconds = cfg.batteryPollIntervalSeconds;
+      }
     }).catch(() => undefined);
 
     const refreshOnVisible = () => {
       if (document.hidden || loading) return;
       if (devices.length === 0) {
         void refreshDevices();
-    void Service.GetAppSettings().then((cfg) => {
-      closeToTray = cfg.closeToTray;
-      launchAtLogin = cfg.launchAtLogin;
-      bypassDndNotifications = cfg.bypassDndNotifications;
-      const legacyNotif = readStorage('openinzone.battery-notifications', 'linzone.battery-notifications');
-      batteryNotificationsEnabled = legacyNotif === null ? cfg.batteryNotifications : legacyNotif !== 'false';
-    }).catch(() => undefined);
       } else {
         void refreshState(true);
       }
@@ -554,100 +474,17 @@
       if (loading || document.hidden) return;
       if (devices.length === 0) {
         void refreshDevices();
-    void Service.GetAppSettings().then((cfg) => {
-      closeToTray = cfg.closeToTray;
-      launchAtLogin = cfg.launchAtLogin;
-      bypassDndNotifications = cfg.bypassDndNotifications;
-      const legacyNotif = readStorage('openinzone.battery-notifications', 'linzone.battery-notifications');
-      batteryNotificationsEnabled = legacyNotif === null ? cfg.batteryNotifications : legacyNotif !== 'false';
-    }).catch(() => undefined);
       } else {
         void refreshState(true);
       }
-    }, 25000);
-    batteryPollTimer = window.setInterval(() => void checkBatteryNotifications(), batteryPollIntervalSeconds * 1000);
-    void checkBatteryNotifications();
+    }, 15000);
     return () => {
       document.removeEventListener('visibilitychange', refreshOnVisible);
       window.removeEventListener('focus', refreshOnVisible);
       window.clearInterval(timer);
-      if (batteryPollTimer !== undefined) {
-        window.clearInterval(batteryPollTimer);
-        batteryPollTimer = undefined;
-      }
     };
   });
 </script>
-
-{#snippet batteryRing(title: string, kind: 'left' | 'right' | 'case' | 'headset', cell?: BatteryCell | null)}
-  {@const st = batteryCardStatus(cell)}
-  <div class="battery-card">
-    <span class="battery-card-title">{title}</span>
-    <svg class="battery-ring" viewBox="0 0 96 96" aria-hidden="true">
-      <circle cx="48" cy="48" r="40" fill="none" stroke="#2A2A35" stroke-width="7" />
-      {#if cell && cell.percent > 0}
-        <circle
-          cx="48"
-          cy="48"
-          r="40"
-          fill="none"
-          stroke={batteryColor(cell)}
-          stroke-width="7"
-          stroke-linecap="round"
-          stroke-dasharray={ringCircumference}
-          stroke-dashoffset={ringDashOffset(cell)}
-          transform="rotate(-90 48 48)"
-        />
-      {/if}
-      {#if kind === 'case'}
-        <!-- Sony INZONE Buds rounded pebble charging case -->
-        <rect
-          x="34.5"
-          y="21"
-          width="27"
-          height="20.5"
-          rx="7.5"
-          fill={cell ? 'rgba(216,216,230,0.08)' : 'rgba(106,106,120,0.06)'}
-          stroke={cell ? '#D8D8E6' : '#6A6A78'}
-          stroke-width="1.8"
-        />
-        <line x1="35" y1="29" x2="61" y2="29" stroke={cell ? '#D8D8E6' : '#6A6A78'} stroke-width="1.4" />
-        <rect x="44.2" y="27.8" width="7.6" height="2.4" rx="1.2" fill={cell ? '#7B5CFF' : '#555564'} />
-        <circle cx="48" cy="35" r="1.4" fill={cell ? '#7B5CFF' : '#555564'} />
-      {:else if kind === 'left' || kind === 'right'}
-        <!-- Sony INZONE Buds sculpted ergonomic shell + silicone ear tip -->
-        <g transform={kind === 'right' ? 'translate(96 0) scale(-1 1)' : undefined}>
-          <path
-            d="M44.5 21 C39.7 21 37.5 24.4 37.5 29.2 C37.5 34.8 40.3 41.8 44.7 41.8 C47.3 41.8 48.7 39.5 48.9 36.2 V31.1 H51.8 V32.8 C55.9 32.8 58.5 31.0 58.5 28.7 C58.5 26.4 55.9 24.6 51.8 24.6 V26.3 H48.9 V24.8 C48.7 22.3 47.1 21 44.5 21 Z"
-            fill={cell ? 'rgba(216,216,230,0.08)' : 'rgba(106,106,120,0.06)'}
-            stroke={cell ? '#D8D8E6' : '#6A6A78'}
-            stroke-width="1.8"
-            stroke-linejoin="round"
-            stroke-linecap="round"
-          />
-          <line x1="51.8" y1="25.6" x2="51.8" y2="31.8" stroke={cell ? '#7B5CFF' : '#555564'} stroke-width="1.6" stroke-linecap="round" />
-          <line x1="42.5" y1="25.8" x2="42.5" y2="31.4" stroke={cell ? '#7B5CFF' : '#555564'} stroke-width="2" stroke-linecap="round" />
-        </g>
-      {:else}
-        <!-- Over-ear INZONE headset arc -->
-        <path d="M35.5 32.5 v-1.5 a12.5 12.5 0 0 1 25 0 v1.5" fill="none" stroke={cell ? '#D8D8E6' : '#6A6A78'} stroke-width="1.9" stroke-linecap="round" />
-        <rect x="33" y="32" width="5" height="9.5" rx="2.5" fill={cell ? 'rgba(123,92,255,0.22)' : 'rgba(85,85,100,0.12)'} stroke={cell ? '#7B5CFF' : '#555564'} stroke-width="1.8" />
-        <rect x="58" y="32" width="5" height="9.5" rx="2.5" fill={cell ? 'rgba(123,92,255,0.22)' : 'rgba(85,85,100,0.12)'} stroke={cell ? '#7B5CFF' : '#555564'} stroke-width="1.8" />
-      {/if}
-      <text
-        x="48"
-        y="66"
-        text-anchor="middle"
-        fill={cell ? '#F5F5F7' : '#6A6A78'}
-        font-size="16"
-        font-weight="800"
-      >
-        {cell ? `${cell.percent}%${cell.status === 1 ? '⚡' : ''}` : '--%'}
-      </text>
-    </svg>
-    <span class="battery-status {st.kind}">{st.text}</span>
-  </div>
-{/snippet}
 
 <main class="shell">
   <header class="panel-card header-bar">
@@ -665,9 +502,11 @@
     </div>
 
     <div class="header-actions">
-      <span class="status-pill {hasPermissionWarning(deviceState) ? 'warn' : activeDevice() ? 'connected' : ''}">
+      <span class="status-pill {hasPermissionWarning(deviceState) || isInCaseStandby() ? 'warn' : activeDevice() ? 'connected' : ''}">
         {#if hasPermissionWarning(deviceState)}
           {t('修復 udev 權限')}
+        {:else if isInCaseStandby()}
+          {t(activeDevice()?.isBuds ? 'In case / Standby' : 'Sleeping / Standby')}
         {:else if activeDevice()}
           USB: {activeDevice()!.path}
         {:else}
@@ -715,7 +554,7 @@
           <span class="section-meta">{lastUpdated ? `${t('Last updated')}: ${lastUpdated}` : ''}</span>
         </div>
         <div class="battery-grid single">
-          {@render batteryRing(activeDevice()?.model ?? 'Mouse-A', 'headset', deviceState?.battery.headset)}
+          <BatteryRing title={activeDevice()?.model ?? 'Mouse-A'} kind="headset" cell={deviceState?.battery.headset} {language} />
         </div>
       </section>
 
@@ -749,14 +588,15 @@
           <span class="section-meta">{lastUpdated ? `${t('Last updated')}: ${lastUpdated}` : ''}</span>
         </div>
         {#if activeDevice()?.isBuds ?? true}
+          {@const inCase = isInCaseStandby()}
           <div class="battery-grid">
-            {@render batteryRing(t('Left earbud'), 'left', deviceState?.battery.left)}
-            {@render batteryRing(t('Right earbud'), 'right', deviceState?.battery.right)}
-            {@render batteryRing(t('Charging case'), 'case', deviceState?.battery.case)}
+            <BatteryRing title={t('Left earbud')} kind="left" cell={deviceState?.battery.left} {language} emptyLabel={inCase ? t('In case') : undefined} />
+            <BatteryRing title={t('Right earbud')} kind="right" cell={deviceState?.battery.right} {language} emptyLabel={inCase ? t('In case') : undefined} />
+            <BatteryRing title={t('Charging case')} kind="case" cell={deviceState?.battery.case} {language} emptyLabel={inCase ? t('Standby') : undefined} />
           </div>
         {:else}
           <div class="battery-grid single">
-            {@render batteryRing(t('Headset'), 'headset', deviceState?.battery.headset)}
+            <BatteryRing title={t('Headset')} kind="headset" cell={deviceState?.battery.headset} {language} />
           </div>
         {/if}
       </section>
@@ -960,40 +800,21 @@
   {/if}
 
   {#if activeTab === 'Settings'}
-    <section class="panel-card settings-stack">
-      <div class="section-header">
-        <span class="section-title">{t('Application & System')}</span>
-        <span class="section-meta">{t('Desktop')}</span>
-      </div>
-      <label class="check">
-        <input type="checkbox" bind:checked={closeToTray} disabled={savingAppSettings} onchange={() => void persistAppSettings()} />
-        {t('Close to system tray')}
-      </label>
-      <label class="check">
-        <input type="checkbox" bind:checked={launchAtLogin} disabled={savingAppSettings} onchange={() => void persistAppSettings()} />
-        {t('Launch at login')}
-      </label>
-      <p class="muted">{t('System behavior help')}</p>
-    </section>
-
-    <section class="panel-card settings-stack">
-      <div class="section-header">
-        <span class="section-title">{t('Notifications')}</span>
-        <span class="section-meta">{t('Desktop')}</span>
-      </div>
-      <div class="settings-row">
-        <label class="check"><input type="checkbox" bind:checked={batteryNotificationsEnabled} disabled={savingAppSettings} onchange={() => void persistAppSettings()} /> {t('Low-battery notifications')}</label>
-        <button onclick={sendTestNotification} disabled={sendingTestNotification}>{t(sendingTestNotification ? 'Sending test notification' : 'Send test notification')}</button>
-      </div>
-      <label class="check">
-        <input type="checkbox" bind:checked={bypassDndNotifications} disabled={savingAppSettings} onchange={() => void persistAppSettings()} />
-        {t('Bypass Do Not Disturb mode')}
-      </label>
-      <p class="muted">{t('Bypass Do Not Disturb help')}</p>
-      <p class="muted">{t('Notify when a headset or either earbud reaches 50%, 25%, or 10% battery. Uses Freedesktop Notifications (KDE Plasma and other compatible Linux desktops); the charging case is excluded.')}</p>
-      <label>{t('Battery polling interval (seconds)')}<input type="number" min={minBatteryPollIntervalSeconds} max={maxBatteryPollIntervalSeconds} step="1" bind:value={batteryPollIntervalSeconds} onchange={saveBatteryPollInterval} /></label>
-      <p class="muted">{t('Battery polling interval help')}</p>
-    </section>
+    <SettingsTab
+      {language}
+      bind:closeToTray
+      bind:launchAtLogin
+      bind:batteryNotificationsEnabled
+      bind:bypassDndNotifications
+      bind:batteryPollIntervalSeconds
+      {savingAppSettings}
+      {sendingTestNotification}
+      minPollSeconds={minBatteryPollIntervalSeconds}
+      maxPollSeconds={maxBatteryPollIntervalSeconds}
+      onPersistAppSettings={() => void persistAppSettings()}
+      onSavePollInterval={saveBatteryPollInterval}
+      onSendTestNotification={() => void sendTestNotification()}
+    />
   {/if}
 
   <footer class="footer-bar">

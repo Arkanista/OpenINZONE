@@ -81,4 +81,16 @@ func TestStatusBridgeModesAndSnapshot(t *testing.T) {
 	if _, err := os.Stat(outPath); !os.IsNotExist(err) {
 		t.Fatalf("expected snapshot removed on ClearStatusSnapshot, got err=%v", err)
 	}
+
+	// Verify standby status when USB dongle is plugged in but earbuds are inside closed case.
+	inCaseSnap := BatterySnapshot{
+		Connected: true,
+		Model:     "INZONE Buds",
+		IsBuds:    true,
+		Battery:   BatteryState{},
+	}
+	inCaseStatus := svc.BuildPlasmoidStatus(inCaseSnap, "app", true)
+	if inCaseStatus.EarbudsConnected || inCaseStatus.StatusCode != "in_case" {
+		t.Fatalf("expected standby in_case status when earbuds silent in case, got %+v", inCaseStatus)
+	}
 }

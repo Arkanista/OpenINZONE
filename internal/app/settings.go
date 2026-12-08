@@ -4,26 +4,65 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
+)
+
+const (
+	DefaultBatteryPollSeconds = 60
+	MinBatteryPollSeconds     = 25
+	MaxBatteryPollSeconds     = 3600
 )
 
 // AppSettings stores desktop integration and notification preferences.
 type AppSettings struct {
-	CloseToTray            bool `json:"closeToTray"`
-	LaunchAtLogin          bool `json:"launchAtLogin"`
-	BatteryNotifications   bool `json:"batteryNotifications"`
-	BypassDndNotifications bool `json:"bypassDndNotifications"`
+	CloseToTray                bool   `json:"closeToTray"`
+	LaunchAtLogin              bool   `json:"launchAtLogin"`
+	BatteryNotifications       bool   `json:"batteryNotifications"`
+	BypassDndNotifications     bool   `json:"bypassDndNotifications"`
+	BatteryPollIntervalSeconds int    `json:"batteryPollIntervalSeconds"`
+	Language                   string `json:"language"`
 }
 
 var settingsMu sync.Mutex
 
 func defaultAppSettings() AppSettings {
 	return AppSettings{
-		CloseToTray:            true,
-		LaunchAtLogin:          false,
-		BatteryNotifications:   true,
-		BypassDndNotifications: true,
+		CloseToTray:                true,
+		LaunchAtLogin:              false,
+		BatteryNotifications:       true,
+		BypassDndNotifications:     true,
+		BatteryPollIntervalSeconds: DefaultBatteryPollSeconds,
+		Language:                   detectSystemLanguage(),
 	}
+}
+
+func detectSystemLanguage() string {
+	for _, env := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
+		v := strings.ToLower(strings.TrimSpace(os.Getenv(env)))
+		if strings.HasPrefix(v, "pl") {
+			return "pl"
+		}
+		if strings.HasPrefix(v, "zh") {
+			return "zh-TW"
+		}
+		if v != "" {
+			return "en"
+		}
+	}
+	return "en"
+}
+
+func normalizeAppSettings(cfg AppSettings) AppSettings {
+	if cfg.BatteryPollIntervalSeconds < MinBatteryPollSeconds || cfg.BatteryPollIntervalSeconds > MaxBatteryPollSeconds {
+		cfg.BatteryPollIntervalSeconds = DefaultBatteryPollSeconds
+	}
+	switch cfg.Language {
+	case "pl", "en", "zh-TW":
+	default:
+		cfg.Language = detectSystemLanguage()
+	}
+	return cfg
 }
 
 func settingsFilePath() (string, error) {
@@ -51,7 +90,7 @@ func loadSettingsUnlocked() (AppSettings, error) {
 		return cfg, err
 	}
 	cfg.LaunchAtLogin = isAutostartEnabled()
-	return cfg, nil
+	return normalizeAppSettings(cfg), nil
 }
 
 func saveSettingsUnlocked(cfg AppSettings) error {
@@ -85,6 +124,7 @@ func (s *Service) SaveAppSettings(next AppSettings) (AppSettings, error) {
 		return next, err
 	}
 	next.LaunchAtLogin = isAutostartEnabled()
+	next = normalizeAppSettings(next)
 	if err := saveSettingsUnlocked(next); err != nil {
 		return next, err
 	}

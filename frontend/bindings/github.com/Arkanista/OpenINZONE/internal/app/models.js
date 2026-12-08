@@ -92,6 +92,20 @@ export class AppSettings {
              */
             this["bypassDndNotifications"] = false;
         }
+        if (!("batteryPollIntervalSeconds" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["batteryPollIntervalSeconds"] = 0;
+        }
+        if (!("language" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["language"] = "";
+        }
 
         Object.assign(this, $$source);
     }

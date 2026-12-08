@@ -21,6 +21,9 @@ var assets embed.FS
 //go:embed frontend/public/inzone-assets/resources/app_notify_icon.png
 var appIcon []byte
 
+//go:embed packaging/linux/99-openinzone.rules
+var embeddedUdevRules string
+
 func main() {
 	startInTray := flag.Bool("tray", false, "Start minimized in the system tray")
 	showVersion := flag.Bool("version", false, "Print version and exit")
@@ -34,6 +37,7 @@ func main() {
 	}
 
 	service := inzoneapp.NewService()
+	service.SetUdevRules(embeddedUdevRules)
 
 	if *statusJSON {
 		st := service.RefreshPlasmoidStatus(false)
@@ -91,8 +95,8 @@ func main() {
 
 	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "OpenINZONE",
-		Width:            780,
-		Height:           860,
+		Width:            800,
+		Height:           940,
 		MinWidth:         660,
 		MinHeight:        620,
 		Hidden:           *startInTray,

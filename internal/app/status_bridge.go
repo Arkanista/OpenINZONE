@@ -246,10 +246,10 @@ func (s *Service) BuildPlasmoidStatus(snap BatterySnapshot, source string, appRu
 		statusCode = "permission_denied"
 	} else if earbudsConnected {
 		statusCode = "connected"
-	} else if snap.IsBuds && caseVal != nil {
+	} else if snap.IsBuds {
 		statusCode = "in_case"
 	} else if snap.Connected {
-		statusCode = "connected"
+		statusCode = "hid_open"
 	}
 
 	ancStr := "unknown"
