@@ -59,6 +59,15 @@ func main() {
 		return
 	}
 
+	guard, primary, err := acquireSingleInstance(!*startInTray)
+	if err != nil {
+		log.Printf("single-instance lock warning: %v", err)
+	} else if !primary {
+		log.Println("OpenINZONE is already running")
+		return
+	}
+	defer guard.Release()
+
 	var quitting atomic.Bool
 
 	app := application.New(application.Options{
