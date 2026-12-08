@@ -4,6 +4,14 @@
   import { NotificationService } from '../bindings/github.com/wailsapp/wails/v3/pkg/services/notifications/index.js';
   import { translate, type Language } from './i18n';
 
+  const authorURL = 'https://github.com/Arkanista';
+  const repoURL = 'https://github.com/Arkanista/OpenINZONE';
+
+  function openExternalLink(event: MouseEvent, targetURL: string) {
+    event.preventDefault();
+    void Service.OpenExternalURL(targetURL).catch(() => window.open(targetURL, '_blank', 'noopener,noreferrer'));
+  }
+
   function readStorage(key: string, legacyKey: string): string | null {
     const value = localStorage.getItem(key);
     if (value !== null) return value;
@@ -990,6 +998,12 @@
 
   <footer class="footer-bar">
     <span class="footer-status">{messageText()}</span>
-    <span>OpenINZONE · Sony INZONE</span>
+    <span class="footer-meta">
+      <span>OpenINZONE 0.1.0</span>
+      <span>•</span>
+      <a class="footer-link" href={authorURL} onclick={(event) => openExternalLink(event, authorURL)} title={`${t('Author')}: Arkanista`}>Arkanista</a>
+      <span>•</span>
+      <a class="footer-link" href={repoURL} onclick={(event) => openExternalLink(event, repoURL)} title={`${t('Open project repository on GitHub')}: ${repoURL}`}>GitHub: Arkanista/OpenINZONE</a>
+    </span>
   </footer>
 </main>

@@ -18,6 +18,9 @@ export {
     FeatureStatus,
     MouseButtonState,
     MouseState,
+    PlasmoidAudio,
+    PlasmoidBattery,
+    PlasmoidStatus,
     SimpleState,
     VolumeState
 } from "./models.js";

@@ -839,6 +839,336 @@ export class MouseState {
     }
 }
 
+export class PlasmoidAudio {
+    /**
+     * Creates a new PlasmoidAudio instance.
+     * @param {Partial<PlasmoidAudio>} [$$source = {}] - The source object to create the PlasmoidAudio.
+     */
+    constructor($$source = {}) {
+        if (!("available" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["available"] = false;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {string | undefined}
+             */
+            this["card_name"] = undefined;
+        }
+        if (!("output_volume" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["output_volume"] = 0;
+        }
+        if (!("output_max" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["output_max"] = 0;
+        }
+        if (!("output_muted" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["output_muted"] = false;
+        }
+        if (!("mic_volume" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["mic_volume"] = 0;
+        }
+        if (!("mic_muted" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["mic_muted"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PlasmoidAudio instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {PlasmoidAudio}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PlasmoidAudio(/** @type {Partial<PlasmoidAudio>} */($$parsedSource));
+    }
+}
+
+export class PlasmoidBattery {
+    /**
+     * Creates a new PlasmoidBattery instance.
+     * @param {Partial<PlasmoidBattery>} [$$source = {}] - The source object to create the PlasmoidBattery.
+     */
+    constructor($$source = {}) {
+        if (!("headset" in $$source)) {
+            /**
+             * @member
+             * @type {number | null}
+             */
+            this["headset"] = null;
+        }
+        if (!("left" in $$source)) {
+            /**
+             * @member
+             * @type {number | null}
+             */
+            this["left"] = null;
+        }
+        if (!("right" in $$source)) {
+            /**
+             * @member
+             * @type {number | null}
+             */
+            this["right"] = null;
+        }
+        if (!("case" in $$source)) {
+            /**
+             * @member
+             * @type {number | null}
+             */
+            this["case"] = null;
+        }
+        if (!("headset_charging" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["headset_charging"] = false;
+        }
+        if (!("left_charging" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["left_charging"] = false;
+        }
+        if (!("right_charging" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["right_charging"] = false;
+        }
+        if (!("case_charging" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["case_charging"] = false;
+        }
+        if (!("updated_at" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["updated_at"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PlasmoidBattery instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {PlasmoidBattery}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PlasmoidBattery(/** @type {Partial<PlasmoidBattery>} */($$parsedSource));
+    }
+}
+
+export class PlasmoidStatus {
+    /**
+     * Creates a new PlasmoidStatus instance.
+     * @param {Partial<PlasmoidStatus>} [$$source = {}] - The source object to create the PlasmoidStatus.
+     */
+    constructor($$source = {}) {
+        if (!("schema" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["schema"] = 0;
+        }
+        if (!("version" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["version"] = "";
+        }
+        if (!("source" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["source"] = "";
+        }
+        if (!("app_running" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["app_running"] = false;
+        }
+        if (!("demo" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["demo"] = false;
+        }
+        if (!("pid" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["pid"] = 0;
+        }
+        if (!("ts" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["ts"] = 0;
+        }
+        if (!("status_code" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["status_code"] = "";
+        }
+        if (!("connected" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["connected"] = false;
+        }
+        if (!("earbuds_connected" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["earbuds_connected"] = false;
+        }
+        if (!("is_buds" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["is_buds"] = false;
+        }
+        if (!("permission_denied" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["permission_denied"] = false;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {string | undefined}
+             */
+            this["device_name"] = undefined;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {string | undefined}
+             */
+            this["usb_pid"] = undefined;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {string | undefined}
+             */
+            this["hidraw_path"] = undefined;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
+             * @type {string | undefined}
+             */
+            this["firmware"] = undefined;
+        }
+        if (!("anc_mode" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["anc_mode"] = "";
+        }
+        if (!("ambient_level" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["ambient_level"] = 0;
+        }
+        if (!("voice_focus" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["voice_focus"] = false;
+        }
+        if (!("battery" in $$source)) {
+            /**
+             * @member
+             * @type {PlasmoidBattery}
+             */
+            this["battery"] = (new PlasmoidBattery());
+        }
+        if (!("audio" in $$source)) {
+            /**
+             * @member
+             * @type {PlasmoidAudio}
+             */
+            this["audio"] = (new PlasmoidAudio());
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PlasmoidStatus instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {PlasmoidStatus}
+     */
+    static createFrom($$source = {}) {
+        const $$createField19_0 = $$createType15;
+        const $$createField20_0 = $$createType16;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("battery" in $$parsedSource) {
+            $$parsedSource["battery"] = $$createField19_0($$parsedSource["battery"]);
+        }
+        if ("audio" in $$parsedSource) {
+            $$parsedSource["audio"] = $$createField20_0($$parsedSource["audio"]);
+        }
+        return new PlasmoidStatus(/** @type {Partial<PlasmoidStatus>} */($$parsedSource));
+    }
+}
+
 export class SimpleState {
     /**
      * Creates a new SimpleState instance.
@@ -876,7 +1206,7 @@ export class SimpleState {
      * @returns {SimpleState}
      */
     static createFrom($$source = {}) {
-        const $$createField2_0 = $$createType15;
+        const $$createField2_0 = $$createType17;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("raw" in $$parsedSource) {
             $$parsedSource["raw"] = $$createField2_0($$parsedSource["raw"]);
@@ -943,4 +1273,6 @@ const $$createType11 = $Create.Nullable($$createType10);
 const $$createType12 = $Create.Array($Create.Any);
 const $$createType13 = MouseButtonState.createFrom;
 const $$createType14 = $Create.Array($$createType13);
-const $$createType15 = $Create.Array($Create.Any);
+const $$createType15 = PlasmoidBattery.createFrom;
+const $$createType16 = PlasmoidAudio.createFrom;
+const $$createType17 = $Create.Array($Create.Any);

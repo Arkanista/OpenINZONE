@@ -14,3 +14,8 @@ func setAutostartEnabled(_ bool) error {
 func (s *Service) SendDesktopNotification(_ string, _ string) error {
 	return nil
 }
+
+// OpenExternalURL opens a URL on supported desktop platforms.
+func (s *Service) OpenExternalURL(_ string) error {
+	return nil
+}

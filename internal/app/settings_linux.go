@@ -4,6 +4,7 @@ package app
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +19,8 @@ const (
 	notifyBusName           = "org.freedesktop.Notifications"
 	notifyBusPath           = "/org/freedesktop/Notifications"
 	notifyBusIface          = "org.freedesktop.Notifications"
+	githubAuthorURL         = "https://github.com/Arkanista"
+	githubRepoURL           = "https://github.com/Arkanista/OpenINZONE"
 )
 
 func autostartDirPath() (string, error) {
@@ -150,4 +153,13 @@ func (s *Service) SendDesktopNotification(title string, body string) error {
 		return fmt.Errorf("send desktop notification: %w", call.Err)
 	}
 	return nil
+}
+
+// OpenExternalURL opens a validated https URL in the desktop default browser.
+func (s *Service) OpenExternalURL(rawURL string) error {
+	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
+		return fmt.Errorf("unsupported external URL: %q", rawURL)
+	}
+	return exec.Command("xdg-open", parsed.String()).Start()
 }

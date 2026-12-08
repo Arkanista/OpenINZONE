@@ -11,11 +11,32 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as $models from "./models.js";
 
 /**
+ * BuildPlasmoidStatus constructs a schema-1 JSON payload from a battery snapshot and cached device metadata.
+ * @param {$models.BatterySnapshot} snap
+ * @param {string} source
+ * @param {boolean} appRunning
+ * @returns {$CancellablePromise<$models.PlasmoidStatus>}
+ */
+export function BuildPlasmoidStatus(snap, source, appRunning) {
+    return $Call.ByID(3717262226, snap, source, appRunning).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType0($result);
+    }));
+}
+
+/**
+ * ClearStatusSnapshot removes the live status snapshot and IPC socket on exit.
+ * @returns {$CancellablePromise<void>}
+ */
+export function ClearStatusSnapshot() {
+    return $Call.ByID(3743036962);
+}
+
+/**
  * @returns {$CancellablePromise<$models.FeatureStatus[]>}
  */
 export function FeatureMatrix() {
     return $Call.ByID(4194298370).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType1($result);
+        return $$createType2($result);
     }));
 }
 
@@ -25,7 +46,7 @@ export function FeatureMatrix() {
  */
 export function GetAppSettings() {
     return $Call.ByID(2019972529).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType2($result);
+        return $$createType3($result);
     }));
 }
 
@@ -37,7 +58,7 @@ export function GetAppSettings() {
  */
 export function GetBatterySnapshot(index) {
     return $Call.ByID(612357586, index).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType3($result);
+        return $$createType4($result);
     }));
 }
 
@@ -47,7 +68,7 @@ export function GetBatterySnapshot(index) {
  */
 export function GetDeviceState(index) {
     return $Call.ByID(3534705156, index).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType5($result);
+        return $$createType6($result);
     }));
 }
 
@@ -56,7 +77,27 @@ export function GetDeviceState(index) {
  */
 export function ListDevices() {
     return $Call.ByID(1755608222).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType7($result);
+        return $$createType8($result);
+    }));
+}
+
+/**
+ * OpenExternalURL opens a validated https URL in the desktop default browser.
+ * @param {string} rawURL
+ * @returns {$CancellablePromise<void>}
+ */
+export function OpenExternalURL(rawURL) {
+    return $Call.ByID(2141426213, rawURL);
+}
+
+/**
+ * RefreshPlasmoidStatus queries full device state if metadata is missing, then updates the status snapshot.
+ * @param {boolean} appRunning
+ * @returns {$CancellablePromise<$models.PlasmoidStatus>}
+ */
+export function RefreshPlasmoidStatus(appRunning) {
+    return $Call.ByID(838236937, appRunning).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType0($result);
     }));
 }
 
@@ -82,7 +123,7 @@ export function ResetMouseToDefault(index) {
  */
 export function SaveAppSettings(next) {
     return $Call.ByID(3933904816, next).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType2($result);
+        return $$createType3($result);
     }));
 }
 
@@ -114,6 +155,15 @@ export function SendDesktopNotification(title, body) {
  */
 export function SetAmbient(index, mode, level, voiceFocus) {
     return $Call.ByID(2970450055, index, mode, level, voiceFocus);
+}
+
+/**
+ * SetAmbientByName parses a mode string ("anc", "ambient", "custom", "off", or 0-3) and applies it.
+ * @param {string} modeStr
+ * @returns {$CancellablePromise<string>}
+ */
+export function SetAmbientByName(modeStr) {
+    return $Call.ByID(1346045305, modeStr);
 }
 
 /**
@@ -312,12 +362,35 @@ export function ShouldCloseToTray() {
     return $Call.ByID(1504236957);
 }
 
+/**
+ * SyncStatusForTray ensures device metadata (such as ANC mode) is populated at least once,
+ * reads the fast battery snapshot, and updates the external plasmoid JSON file.
+ * @returns {$CancellablePromise<$models.BatterySnapshot>}
+ */
+export function SyncStatusForTray() {
+    return $Call.ByID(910996597).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType4($result);
+    }));
+}
+
+/**
+ * WriteStatusSnapshot atomically writes the schema-1 JSON snapshot for external desktop widgets.
+ * @param {$models.BatterySnapshot} snap
+ * @param {string} source
+ * @param {boolean} appRunning
+ * @returns {$CancellablePromise<void>}
+ */
+export function WriteStatusSnapshot(snap, source, appRunning) {
+    return $Call.ByID(449217268, snap, source, appRunning);
+}
+
 // Private type creation functions
-const $$createType0 = $models.FeatureStatus.createFrom;
-const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = $models.AppSettings.createFrom;
-const $$createType3 = $models.BatterySnapshot.createFrom;
-const $$createType4 = $models.DeviceState.createFrom;
-const $$createType5 = $Create.Nullable($$createType4);
-const $$createType6 = $models.DeviceSummary.createFrom;
-const $$createType7 = $Create.Array($$createType6);
+const $$createType0 = $models.PlasmoidStatus.createFrom;
+const $$createType1 = $models.FeatureStatus.createFrom;
+const $$createType2 = $Create.Array($$createType1);
+const $$createType3 = $models.AppSettings.createFrom;
+const $$createType4 = $models.BatterySnapshot.createFrom;
+const $$createType5 = $models.DeviceState.createFrom;
+const $$createType6 = $Create.Nullable($$createType5);
+const $$createType7 = $models.DeviceSummary.createFrom;
+const $$createType8 = $Create.Array($$createType7);

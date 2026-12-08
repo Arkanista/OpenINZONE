@@ -11,6 +11,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -32,6 +33,7 @@ const (
 	sniWatcherName   = "org.kde.StatusNotifierWatcher"
 	sniWatcherPath   = dbus.ObjectPath("/StatusNotifierWatcher")
 	trayPollInterval = 25 * time.Second
+	repoGitHubURL    = "https://github.com/Arkanista/OpenINZONE"
 )
 
 const (
@@ -42,6 +44,7 @@ const (
 	menuIDSeparator1 int32 = 4
 	menuIDSeparator2 int32 = 5
 	menuIDQuit       int32 = 6
+	menuIDGitHub     int32 = 7
 )
 
 type sniPX struct {
@@ -95,6 +98,7 @@ type trayStrings struct {
 	noHeadsetReplyDesc  string
 	toggleWindowLabel   string
 	refreshBatteryLabel string
+	githubRepoLabel     string
 	quitLabel           string
 }
 
@@ -128,6 +132,7 @@ func detectTrayStrings() trayStrings {
 			noHeadsetReplyDesc:  "Brak odpowiedzi baterii z urządzenia.",
 			toggleWindowLabel:   "Pokaż / Ukryj okno",
 			refreshBatteryLabel: "Odśwież baterię",
+			githubRepoLabel:     "Repozytorium GitHub",
 			quitLabel:           "Zakończ",
 		}
 	case strings.HasPrefix(locale, "zh"):
@@ -151,6 +156,7 @@ func detectTrayStrings() trayStrings {
 			noHeadsetReplyDesc:  "裝置未回傳電量資訊。",
 			toggleWindowLabel:   "顯示 / 隱藏視窗",
 			refreshBatteryLabel: "重新讀取電量",
+			githubRepoLabel:     "GitHub 儲存庫",
 			quitLabel:           "結束",
 		}
 	default:
@@ -174,6 +180,7 @@ func detectTrayStrings() trayStrings {
 			noHeadsetReplyDesc:  "No battery response from device.",
 			toggleWindowLabel:   "Show / Hide window",
 			refreshBatteryLabel: "Refresh battery",
+			githubRepoLabel:     "GitHub Repository",
 			quitLabel:           "Quit",
 		}
 	}
@@ -734,6 +741,15 @@ func (t *linuxTray) menuItemsLocked() []dbusMenuLayout {
 			V2: []dbus.Variant{},
 		},
 		{
+			V0: menuIDGitHub,
+			V1: map[string]dbus.Variant{
+				"label":   dbus.MakeVariant(t.strings.githubRepoLabel),
+				"enabled": dbus.MakeVariant(true),
+				"visible": dbus.MakeVariant(true),
+			},
+			V2: []dbus.Variant{},
+		},
+		{
 			V0: menuIDSeparator2,
 			V1: map[string]dbus.Variant{
 				"type":    dbus.MakeVariant("separator"),
@@ -829,6 +845,8 @@ func (t *linuxTray) handleMenuClick(id int32) {
 		t.toggleWindow()
 	case menuIDRefresh:
 		t.TriggerRefresh()
+	case menuIDGitHub:
+		_ = exec.Command("xdg-open", repoGitHubURL).Start()
 	case menuIDQuit:
 		if t.onQuit != nil {
 			t.onQuit()
