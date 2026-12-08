@@ -20,6 +20,16 @@ export function FeatureMatrix() {
 }
 
 /**
+ * GetAppSettings returns persisted desktop and notification settings.
+ * @returns {$CancellablePromise<$models.AppSettings>}
+ */
+export function GetAppSettings() {
+    return $Call.ByID(2019972529).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType2($result);
+    }));
+}
+
+/**
  * GetBatterySnapshot reads the current battery state for the first supported device.
  * It queries the device directly over HID/serial and falls back to kernel power_supply sysfs nodes if needed.
  * @param {number} index
@@ -27,7 +37,7 @@ export function FeatureMatrix() {
  */
 export function GetBatterySnapshot(index) {
     return $Call.ByID(612357586, index).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType2($result);
+        return $$createType3($result);
     }));
 }
 
@@ -37,7 +47,7 @@ export function GetBatterySnapshot(index) {
  */
 export function GetDeviceState(index) {
     return $Call.ByID(3534705156, index).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType4($result);
+        return $$createType5($result);
     }));
 }
 
@@ -46,7 +56,7 @@ export function GetDeviceState(index) {
  */
 export function ListDevices() {
     return $Call.ByID(1755608222).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType6($result);
+        return $$createType7($result);
     }));
 }
 
@@ -66,11 +76,33 @@ export function ResetMouseToDefault(index) {
 }
 
 /**
+ * SaveAppSettings persists settings and synchronizes XDG autostart state.
+ * @param {$models.AppSettings} next
+ * @returns {$CancellablePromise<$models.AppSettings>}
+ */
+export function SaveAppSettings(next) {
+    return $Call.ByID(3933904816, next).then(/** @type {($result: any) => any} */(($result) => {
+        return $$createType2($result);
+    }));
+}
+
+/**
  * @param {number} index
  * @returns {$CancellablePromise<void>}
  */
 export function SaveMouseToProfile(index) {
     return $Call.ByID(4113450361, index);
+}
+
+/**
+ * SendDesktopNotification sends a Freedesktop notification, setting Critical urgency
+ * when DND bypass is enabled so alerts still surface during Do Not Disturb mode.
+ * @param {string} title
+ * @param {string} body
+ * @returns {$CancellablePromise<void>}
+ */
+export function SendDesktopNotification(title, body) {
+    return $Call.ByID(1696112660, title, body);
 }
 
 /**
@@ -272,11 +304,20 @@ export function SetSurround(index, enabled) {
     return $Call.ByID(1195655735, index, enabled);
 }
 
+/**
+ * ShouldCloseToTray reports whether closing the main window minimizes to tray.
+ * @returns {$CancellablePromise<boolean>}
+ */
+export function ShouldCloseToTray() {
+    return $Call.ByID(1504236957);
+}
+
 // Private type creation functions
 const $$createType0 = $models.FeatureStatus.createFrom;
 const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = $models.BatterySnapshot.createFrom;
-const $$createType3 = $models.DeviceState.createFrom;
-const $$createType4 = $Create.Nullable($$createType3);
-const $$createType5 = $models.DeviceSummary.createFrom;
-const $$createType6 = $Create.Array($$createType5);
+const $$createType2 = $models.AppSettings.createFrom;
+const $$createType3 = $models.BatterySnapshot.createFrom;
+const $$createType4 = $models.DeviceState.createFrom;
+const $$createType5 = $Create.Nullable($$createType4);
+const $$createType6 = $models.DeviceSummary.createFrom;
+const $$createType7 = $Create.Array($$createType6);

@@ -103,6 +103,10 @@
   let profileName = $state(t('Default headset profile')), selectedPreset = $state('FLAT'), selectedAxis = $state('STANDARD'), eqValues = $state(eqBands.map(() => 0));
   let profiles: Profile[] = $state([{ id: 1, name: t('Default headset profile'), preset: 'FLAT', axis: 'STANDARD', eq: eqBands.map(() => 0), controls: {} }]);
   let batteryNotificationsEnabled = $state(readStorage('openinzone.battery-notifications', 'linzone.battery-notifications') !== 'false');
+  let closeToTray = $state(true);
+  let launchAtLogin = $state(false);
+  let bypassDndNotifications = $state(true);
+  let savingAppSettings = $state(false);
   let batteryPollIntervalSeconds = $state(loadBatteryPollIntervalSeconds());
   let sendingTestNotification = $state(false);
   let batteryObservations: Record<string, number> = loadBatteryObservations();
@@ -173,6 +177,44 @@
     return null;
   }
 
+  async function notifyDesktop(title: string, body: string, id: string) {
+    try {
+      await Service.SendDesktopNotification(title, body);
+    } catch {
+      await NotificationService.SendNotification({
+        id,
+        title,
+        subtitle: '',
+        body,
+        categoryId: '',
+        data: {},
+      });
+    }
+  }
+
+  async function persistAppSettings() {
+    savingAppSettings = true;
+    error = '';
+    localStorage.setItem('openinzone.battery-notifications', String(batteryNotificationsEnabled));
+    try {
+      const saved = await Service.SaveAppSettings({
+        closeToTray,
+        launchAtLogin,
+        batteryNotifications: batteryNotificationsEnabled,
+        bypassDndNotifications,
+      });
+      closeToTray = saved.closeToTray;
+      launchAtLogin = saved.launchAtLogin;
+      batteryNotificationsEnabled = saved.batteryNotifications;
+      bypassDndNotifications = saved.bypassDndNotifications;
+      setMessage('System settings saved');
+    } catch (err) {
+      error = `${t('Failed to save settings')}: ${String(err)}`;
+    } finally {
+      savingAppSettings = false;
+    }
+  }
+
   async function checkBatteryNotifications() {
     if (batteryPollInProgress || !batteryNotificationsEnabled) return;
     batteryPollInProgress = true;
@@ -200,14 +242,11 @@
               ? [batteryThreshold(cell.percent)].filter((threshold): threshold is number => threshold !== null)
               : batteryAlertThresholds.filter((threshold) => previousPercent > threshold && cell.percent <= threshold);
             for (const threshold of crossedThresholds) {
-              await NotificationService.SendNotification({
-                id: `battery-${observationKey}-${threshold}`,
-                title: `${t('Low headset battery')}: ${device.model}`,
-                subtitle: '',
-                body: `${t(label)}: ${cell.percent}% ${t('battery remaining')}`,
-                categoryId: '',
-                data: {},
-              });
+              await notifyDesktop(
+                `${t('Low headset battery')}: ${device.model}`,
+                `${t(label)}: ${cell.percent}% ${t('battery remaining')}`,
+                `battery-${observationKey}-${threshold}`,
+              );
             }
             batteryObservations[observationKey] = cell.percent;
           }
@@ -242,14 +281,11 @@
     sendingTestNotification = true;
     error = '';
     try {
-      await NotificationService.SendNotification({
-        id: `notification-test-${Date.now()}`,
-        title: t('Test notification'),
-        subtitle: '',
-        body: t('This is a test notification from OpenINZONE.'),
-        categoryId: '',
-        data: {},
-      });
+      await notifyDesktop(
+        t('Test notification'),
+        t('This is a test notification from OpenINZONE.'),
+        `notification-test-${Date.now()}`,
+      );
       setMessage('Test notification sent');
     } catch (err) {
       error = `${t('Test notification failed')}: ${String(err)}`;
@@ -480,11 +516,25 @@
       profiles = [{ id: 1, name: profileName, preset: 'FLAT', axis: 'STANDARD', eq: eqBands.map(() => 0), controls: {} }];
     }
     void refreshDevices();
+    void Service.GetAppSettings().then((cfg) => {
+      closeToTray = cfg.closeToTray;
+      launchAtLogin = cfg.launchAtLogin;
+      bypassDndNotifications = cfg.bypassDndNotifications;
+      const legacyNotif = readStorage('openinzone.battery-notifications', 'linzone.battery-notifications');
+      batteryNotificationsEnabled = legacyNotif === null ? cfg.batteryNotifications : legacyNotif !== 'false';
+    }).catch(() => undefined);
 
     const refreshOnVisible = () => {
       if (document.hidden || loading) return;
       if (devices.length === 0) {
         void refreshDevices();
+    void Service.GetAppSettings().then((cfg) => {
+      closeToTray = cfg.closeToTray;
+      launchAtLogin = cfg.launchAtLogin;
+      bypassDndNotifications = cfg.bypassDndNotifications;
+      const legacyNotif = readStorage('openinzone.battery-notifications', 'linzone.battery-notifications');
+      batteryNotificationsEnabled = legacyNotif === null ? cfg.batteryNotifications : legacyNotif !== 'false';
+    }).catch(() => undefined);
       } else {
         void refreshState(true);
       }
@@ -496,6 +546,13 @@
       if (loading || document.hidden) return;
       if (devices.length === 0) {
         void refreshDevices();
+    void Service.GetAppSettings().then((cfg) => {
+      closeToTray = cfg.closeToTray;
+      launchAtLogin = cfg.launchAtLogin;
+      bypassDndNotifications = cfg.bypassDndNotifications;
+      const legacyNotif = readStorage('openinzone.battery-notifications', 'linzone.battery-notifications');
+      batteryNotificationsEnabled = legacyNotif === null ? cfg.batteryNotifications : legacyNotif !== 'false';
+    }).catch(() => undefined);
       } else {
         void refreshState(true);
       }
@@ -897,13 +954,34 @@
   {#if activeTab === 'Settings'}
     <section class="panel-card settings-stack">
       <div class="section-header">
+        <span class="section-title">{t('Application & System')}</span>
+        <span class="section-meta">{t('Desktop')}</span>
+      </div>
+      <label class="check">
+        <input type="checkbox" bind:checked={closeToTray} disabled={savingAppSettings} onchange={() => void persistAppSettings()} />
+        {t('Close to system tray')}
+      </label>
+      <label class="check">
+        <input type="checkbox" bind:checked={launchAtLogin} disabled={savingAppSettings} onchange={() => void persistAppSettings()} />
+        {t('Launch at login')}
+      </label>
+      <p class="muted">{t('System behavior help')}</p>
+    </section>
+
+    <section class="panel-card settings-stack">
+      <div class="section-header">
         <span class="section-title">{t('Notifications')}</span>
         <span class="section-meta">{t('Desktop')}</span>
       </div>
       <div class="settings-row">
-        <label class="check"><input type="checkbox" bind:checked={batteryNotificationsEnabled} onchange={() => localStorage.setItem('openinzone.battery-notifications', String(batteryNotificationsEnabled))} /> {t('Low-battery notifications')}</label>
+        <label class="check"><input type="checkbox" bind:checked={batteryNotificationsEnabled} disabled={savingAppSettings} onchange={() => void persistAppSettings()} /> {t('Low-battery notifications')}</label>
         <button onclick={sendTestNotification} disabled={sendingTestNotification}>{t(sendingTestNotification ? 'Sending test notification' : 'Send test notification')}</button>
       </div>
+      <label class="check">
+        <input type="checkbox" bind:checked={bypassDndNotifications} disabled={savingAppSettings} onchange={() => void persistAppSettings()} />
+        {t('Bypass Do Not Disturb mode')}
+      </label>
+      <p class="muted">{t('Bypass Do Not Disturb help')}</p>
       <p class="muted">{t('Notify when a headset or either earbud reaches 50%, 25%, or 10% battery. Uses Freedesktop Notifications (KDE Plasma and other compatible Linux desktops); the charging case is excluded.')}</p>
       <label>{t('Battery polling interval (seconds)')}<input type="number" min={minBatteryPollIntervalSeconds} max={maxBatteryPollIntervalSeconds} step="1" bind:value={batteryPollIntervalSeconds} onchange={saveBatteryPollInterval} /></label>
       <p class="muted">{t('Battery polling interval help')}</p>

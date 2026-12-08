@@ -55,6 +55,58 @@ export class AmbientState {
     }
 }
 
+/**
+ * AppSettings stores desktop integration and notification preferences.
+ */
+export class AppSettings {
+    /**
+     * Creates a new AppSettings instance.
+     * @param {Partial<AppSettings>} [$$source = {}] - The source object to create the AppSettings.
+     */
+    constructor($$source = {}) {
+        if (!("closeToTray" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["closeToTray"] = false;
+        }
+        if (!("launchAtLogin" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["launchAtLogin"] = false;
+        }
+        if (!("batteryNotifications" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["batteryNotifications"] = false;
+        }
+        if (!("bypassDndNotifications" in $$source)) {
+            /**
+             * @member
+             * @type {boolean}
+             */
+            this["bypassDndNotifications"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new AppSettings instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {AppSettings}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new AppSettings(/** @type {Partial<AppSettings>} */($$parsedSource));
+    }
+}
+
 export class BatteryCell {
     /**
      * Creates a new BatteryCell instance.

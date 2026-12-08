@@ -9,6 +9,7 @@ export {
 
 export {
     AmbientState,
+    AppSettings,
     BatteryCell,
     BatterySnapshot,
     BatteryState,

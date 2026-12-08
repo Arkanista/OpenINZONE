@@ -58,8 +58,23 @@ func main() {
 		},
 	})
 
+	var tray interface{ Stop() }
+	quitApp := func() {
+		if quitting.Swap(true) {
+			return
+		}
+		if tray != nil {
+			tray.Stop()
+		}
+		app.Quit()
+	}
+
 	hideToTray := func(event *application.WindowEvent) {
 		if quitting.Load() {
+			return
+		}
+		if !service.ShouldCloseToTray() {
+			quitApp()
 			return
 		}
 		mainWindow.Hide()
@@ -68,14 +83,7 @@ func main() {
 	mainWindow.RegisterHook(events.Linux.WindowDeleteEvent, hideToTray)
 	mainWindow.RegisterHook(events.Common.WindowClosing, hideToTray)
 
-	var tray interface{ Stop() }
-	tray = startTray(app, mainWindow, service, appIcon, func() {
-		quitting.Store(true)
-		if tray != nil {
-			tray.Stop()
-		}
-		app.Quit()
-	})
+	tray = startTray(app, mainWindow, service, appIcon, quitApp)
 	defer func() {
 		if tray != nil {
 			tray.Stop()
