@@ -46,12 +46,12 @@ func main() {
 
 	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "LINZONE Hub",
-		Width:            1180,
-		Height:           760,
-		MinWidth:         920,
-		MinHeight:        640,
+		Width:            780,
+		Height:           860,
+		MinWidth:         660,
+		MinHeight:        620,
 		Hidden:           *startInTray,
-		BackgroundColour: application.NewRGB(9, 12, 19),
+		BackgroundColour: application.NewRGB(13, 13, 16),
 		URL:              "/",
 		Linux: application.LinuxWindow{
 			Icon: appIcon,
