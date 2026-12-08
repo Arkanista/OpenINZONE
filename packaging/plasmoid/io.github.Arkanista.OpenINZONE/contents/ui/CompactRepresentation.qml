@@ -7,10 +7,14 @@ import org.kde.plasma.plasmoid
 
 Item {
     id: compactRoot
+    clip: true
 
     required property var rootItem
 
     readonly property bool isVertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+    readonly property bool inSystemTray: Boolean(
+        Plasmoid.containmentDisplayHints & PlasmaCore.Types.ContainmentDrawsPlasmoidHeading
+    )
     readonly property bool anyOptionVisible: (
         Plasmoid.configuration.panelShowIcon
         || Plasmoid.configuration.panelShowDeviceName
@@ -26,10 +30,13 @@ Item {
     implicitWidth: flowGrid.implicitWidth + contentPadding * 2
     implicitHeight: flowGrid.implicitHeight + contentPadding * 2
 
-    Layout.minimumWidth: isVertical ? Kirigami.Units.iconSizes.small : implicitWidth
-    Layout.preferredWidth: isVertical ? -1 : implicitWidth
-    Layout.minimumHeight: isVertical ? implicitHeight : Kirigami.Units.iconSizes.small
-    Layout.preferredHeight: isVertical ? implicitHeight : -1
+    Layout.minimumWidth: inSystemTray ? Kirigami.Units.iconSizes.small : (isVertical ? Kirigami.Units.iconSizes.small : implicitWidth)
+    Layout.preferredWidth: inSystemTray ? Kirigami.Units.iconSizes.smallMedium : (isVertical ? -1 : implicitWidth)
+    Layout.maximumWidth: inSystemTray ? Kirigami.Units.iconSizes.medium : (isVertical ? -1 : implicitWidth)
+    Layout.minimumHeight: inSystemTray ? Kirigami.Units.iconSizes.small : (isVertical ? implicitHeight : Kirigami.Units.iconSizes.small)
+    Layout.preferredHeight: inSystemTray ? Kirigami.Units.iconSizes.smallMedium : (isVertical ? implicitHeight : -1)
+    Layout.fillHeight: !isVertical && !inSystemTray
+    Layout.fillWidth: isVertical && !inSystemTray
 
     GridLayout {
         id: flowGrid
@@ -39,7 +46,7 @@ Item {
         rowSpacing: Kirigami.Units.smallSpacing
 
         Image {
-            visible: Plasmoid.configuration.panelShowIcon || !compactRoot.anyOptionVisible
+            visible: compactRoot.inSystemTray || Plasmoid.configuration.panelShowIcon || !compactRoot.anyOptionVisible
             source: compactRoot.rootItem.iconSource
             sourceSize.width: Kirigami.Units.iconSizes.smallMedium
             sourceSize.height: Kirigami.Units.iconSizes.smallMedium
@@ -52,7 +59,7 @@ Item {
         }
 
         PlasmaComponents.Label {
-            visible: Plasmoid.configuration.panelShowDeviceName
+            visible: !compactRoot.inSystemTray && Plasmoid.configuration.panelShowDeviceName
             text: compactRoot.rootItem.shortDeviceName()
             font.bold: true
             font.pointSize: Kirigami.Theme.smallFont.pointSize
@@ -60,7 +67,7 @@ Item {
         }
 
         Rectangle {
-            visible: Plasmoid.configuration.panelShowStatus
+            visible: !compactRoot.inSystemTray && Plasmoid.configuration.panelShowStatus
             radius: height / 2
             color: Qt.alpha(compactRoot.rootItem.statusColor(compactRoot.rootItem.statusCode), 0.18)
             border.color: compactRoot.rootItem.statusColor(compactRoot.rootItem.statusCode)
@@ -80,7 +87,7 @@ Item {
 
         // Single-battery headset readout (H9/H7/Mouse)
         RowLayout {
-            visible: !compactRoot.rootItem.isBuds && Plasmoid.configuration.panelShowLeftBattery
+            visible: !compactRoot.inSystemTray && !compactRoot.rootItem.isBuds && Plasmoid.configuration.panelShowLeftBattery
             spacing: 2
             Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
 
@@ -100,7 +107,7 @@ Item {
 
         // Dual-earbud + case readouts (INZONE Buds)
         RowLayout {
-            visible: compactRoot.rootItem.isBuds && Plasmoid.configuration.panelShowLeftBattery
+            visible: !compactRoot.inSystemTray && compactRoot.rootItem.isBuds && Plasmoid.configuration.panelShowLeftBattery
             spacing: 2
             Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
 
@@ -119,7 +126,7 @@ Item {
         }
 
         RowLayout {
-            visible: compactRoot.rootItem.isBuds && Plasmoid.configuration.panelShowRightBattery
+            visible: !compactRoot.inSystemTray && compactRoot.rootItem.isBuds && Plasmoid.configuration.panelShowRightBattery
             spacing: 2
             Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
 
@@ -138,7 +145,7 @@ Item {
         }
 
         RowLayout {
-            visible: compactRoot.rootItem.isBuds && Plasmoid.configuration.panelShowCaseBattery
+            visible: !compactRoot.inSystemTray && compactRoot.rootItem.isBuds && Plasmoid.configuration.panelShowCaseBattery
             spacing: 2
             Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
 
@@ -157,7 +164,7 @@ Item {
         }
 
         Rectangle {
-            visible: Plasmoid.configuration.panelShowAncMode && (
+            visible: !compactRoot.inSystemTray && Plasmoid.configuration.panelShowAncMode && (
                 compactRoot.rootItem.earbudsConnected || compactRoot.rootItem.demoMode
             ) && compactRoot.rootItem.ancMode !== "unknown"
             radius: 4
@@ -179,7 +186,7 @@ Item {
         }
 
         PlasmaComponents.Label {
-            visible: Plasmoid.configuration.panelShowVolume && compactRoot.rootItem.audioAvailable
+            visible: !compactRoot.inSystemTray && Plasmoid.configuration.panelShowVolume && compactRoot.rootItem.audioAvailable
             text: compactRoot.rootItem.audioOutMuted
                 ? ("🔇 " + compactRoot.rootItem.tr("audio_muted"))
                 : ("🔊 " + compactRoot.rootItem.audioOutVol + (compactRoot.rootItem.audioOutMax === 30 ? "/30" : "%"))
