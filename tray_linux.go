@@ -96,6 +96,7 @@ func runTrayHost(startInTray bool, service *inzoneapp.Service, iconPNG []byte) b
 		guiMu.Lock()
 		if guiCmd != nil {
 			guiMu.Unlock()
+			notifyRunningInstance(windowSocketPath(), "SHOW\n")
 			return
 		}
 		cmd := exec.Command(exePath, "--window-only")

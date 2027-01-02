@@ -37,7 +37,12 @@ func main() {
 		return
 	}
 
-	service := inzoneapp.NewService()
+	var wailsApp *application.App
+	service := inzoneapp.NewServiceWithEmitter(func(name string, payload any) {
+		if wailsApp != nil {
+			wailsApp.Event.Emit(name, payload)
+		}
+	})
 	service.SetUdevRules(embeddedUdevRules)
 
 	if *statusJSON {
@@ -81,7 +86,7 @@ func main() {
 
 	var quitting atomic.Bool
 
-	app := application.New(application.Options{
+	wailsApp = application.New(application.Options{
 		Name:        "OpenINZONE",
 		Description: "Linux GUI controller for Sony INZONE headsets",
 		Icon:        appIcon,
@@ -100,7 +105,7 @@ func main() {
 		},
 	})
 
-	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
+	mainWindow := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "OpenINZONE",
 		Width:            800,
 		Height:           940,
@@ -115,6 +120,13 @@ func main() {
 	})
 
 	if *windowOnly {
+		stopWindowIPC := startWindowControlServer(func() {
+			application.InvokeAsync(func() {
+				mainWindow.Show().Focus()
+			})
+		})
+		defer stopWindowIPC()
+
 		onWindowClose := func(_ *application.WindowEvent) {
 			if quitting.Swap(true) {
 				return
@@ -135,7 +147,7 @@ func main() {
 				tray.Stop()
 			}
 			service.ClearStatusSnapshot()
-			app.Quit()
+			wailsApp.Quit()
 		}
 
 		hideToTray := func(event *application.WindowEvent) {
@@ -175,7 +187,7 @@ func main() {
 		}()
 	}
 
-	if err := app.Run(); err != nil {
+	if err := wailsApp.Run(); err != nil {
 		log.Fatal(err)
 	}
 }

@@ -18,4 +18,8 @@ func startTray(_ *inzoneapp.Service, _ []byte, _ func(), _ func(), _ func()) *no
 
 func notifyRunningInstance(_ string, _ string) {}
 
+func startWindowControlServer(_ func()) func() {
+	return func() {}
+}
+
 func (n *noopTray) Stop() {}

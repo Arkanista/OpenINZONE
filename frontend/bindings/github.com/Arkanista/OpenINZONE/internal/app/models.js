@@ -363,6 +363,13 @@ export class DeviceState {
         if (/** @type {any} */(false)) {
             /**
              * @member
+             * @type {boolean | null | undefined}
+             */
+            this["micAttached"] = undefined;
+        }
+        if (/** @type {any} */(false)) {
+            /**
+             * @member
              * @type {AmbientState | null | undefined}
              */
             this["ambient"] = undefined;
@@ -465,11 +472,10 @@ export class DeviceState {
         const $$createField7_0 = $$createType0;
         const $$createField8_0 = $$createType5;
         const $$createField9_0 = $$createType5;
-        const $$createField10_0 = $$createType7;
-        const $$createField11_0 = $$createType9;
-        const $$createField12_0 = $$createType11;
-        const $$createField13_0 = $$createType5;
-        const $$createField14_0 = $$createType11;
+        const $$createField11_0 = $$createType7;
+        const $$createField12_0 = $$createType9;
+        const $$createField13_0 = $$createType11;
+        const $$createField14_0 = $$createType5;
         const $$createField15_0 = $$createType11;
         const $$createField16_0 = $$createType11;
         const $$createField17_0 = $$createType11;
@@ -477,7 +483,8 @@ export class DeviceState {
         const $$createField19_0 = $$createType11;
         const $$createField20_0 = $$createType11;
         const $$createField21_0 = $$createType11;
-        const $$createField22_0 = $$createType12;
+        const $$createField22_0 = $$createType11;
+        const $$createField23_0 = $$createType12;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("device" in $$parsedSource) {
             $$parsedSource["device"] = $$createField0_0($$parsedSource["device"]);
@@ -492,43 +499,43 @@ export class DeviceState {
             $$parsedSource["micVolume"] = $$createField9_0($$parsedSource["micVolume"]);
         }
         if ("ambient" in $$parsedSource) {
-            $$parsedSource["ambient"] = $$createField10_0($$parsedSource["ambient"]);
+            $$parsedSource["ambient"] = $$createField11_0($$parsedSource["ambient"]);
         }
         if ("mouse" in $$parsedSource) {
-            $$parsedSource["mouse"] = $$createField11_0($$parsedSource["mouse"]);
+            $$parsedSource["mouse"] = $$createField12_0($$parsedSource["mouse"]);
         }
         if ("gameChatMix" in $$parsedSource) {
-            $$parsedSource["gameChatMix"] = $$createField12_0($$parsedSource["gameChatMix"]);
+            $$parsedSource["gameChatMix"] = $$createField13_0($$parsedSource["gameChatMix"]);
         }
         if ("sidetone" in $$parsedSource) {
-            $$parsedSource["sidetone"] = $$createField13_0($$parsedSource["sidetone"]);
+            $$parsedSource["sidetone"] = $$createField14_0($$parsedSource["sidetone"]);
         }
         if ("surround" in $$parsedSource) {
-            $$parsedSource["surround"] = $$createField14_0($$parsedSource["surround"]);
+            $$parsedSource["surround"] = $$createField15_0($$parsedSource["surround"]);
         }
         if ("btStatus" in $$parsedSource) {
-            $$parsedSource["btStatus"] = $$createField15_0($$parsedSource["btStatus"]);
+            $$parsedSource["btStatus"] = $$createField16_0($$parsedSource["btStatus"]);
         }
         if ("btSoundQuality" in $$parsedSource) {
-            $$parsedSource["btSoundQuality"] = $$createField16_0($$parsedSource["btSoundQuality"]);
+            $$parsedSource["btSoundQuality"] = $$createField17_0($$parsedSource["btSoundQuality"]);
         }
         if ("btStartupMode" in $$parsedSource) {
-            $$parsedSource["btStartupMode"] = $$createField17_0($$parsedSource["btStartupMode"]);
+            $$parsedSource["btStartupMode"] = $$createField18_0($$parsedSource["btStartupMode"]);
         }
         if ("autoPowerOff" in $$parsedSource) {
-            $$parsedSource["autoPowerOff"] = $$createField18_0($$parsedSource["autoPowerOff"]);
+            $$parsedSource["autoPowerOff"] = $$createField19_0($$parsedSource["autoPowerOff"]);
         }
         if ("ncStartupMode" in $$parsedSource) {
-            $$parsedSource["ncStartupMode"] = $$createField19_0($$parsedSource["ncStartupMode"]);
+            $$parsedSource["ncStartupMode"] = $$createField20_0($$parsedSource["ncStartupMode"]);
         }
         if ("connectionMode" in $$parsedSource) {
-            $$parsedSource["connectionMode"] = $$createField20_0($$parsedSource["connectionMode"]);
+            $$parsedSource["connectionMode"] = $$createField21_0($$parsedSource["connectionMode"]);
         }
         if ("assignable" in $$parsedSource) {
-            $$parsedSource["assignable"] = $$createField21_0($$parsedSource["assignable"]);
+            $$parsedSource["assignable"] = $$createField22_0($$parsedSource["assignable"]);
         }
         if ("warnings" in $$parsedSource) {
-            $$parsedSource["warnings"] = $$createField22_0($$parsedSource["warnings"]);
+            $$parsedSource["warnings"] = $$createField23_0($$parsedSource["warnings"]);
         }
         return new DeviceState(/** @type {Partial<DeviceState>} */($$parsedSource));
     }

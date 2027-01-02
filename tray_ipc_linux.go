@@ -15,6 +15,47 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
+func windowSocketPath() string {
+	return filepath.Join(filepath.Dir(inzoneapp.SocketPath()), "openinzone-window.sock")
+}
+
+func startWindowControlServer(onShow func()) func() {
+	sockPath := windowSocketPath()
+	_ = os.MkdirAll(filepath.Dir(sockPath), 0o700)
+	_ = os.Remove(sockPath)
+	ln, err := net.Listen("unix", sockPath)
+	if err != nil {
+		log.Printf("openinzone window IPC socket failed: %v", err)
+		return func() {}
+	}
+	_ = os.Chmod(sockPath, 0o600)
+
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(conn net.Conn) {
+				defer conn.Close()
+				_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
+				scanner := bufio.NewScanner(conn)
+				if !scanner.Scan() {
+					return
+				}
+				if strings.TrimSpace(scanner.Text()) == "SHOW" && onShow != nil {
+					onShow()
+				}
+			}(c)
+		}
+	}()
+
+	return func() {
+		_ = ln.Close()
+		_ = os.Remove(sockPath)
+	}
+}
+
 func (t *linuxTray) startIPC() {
 	sockPath := inzoneapp.SocketPath()
 	_ = os.MkdirAll(filepath.Dir(sockPath), 0o700)

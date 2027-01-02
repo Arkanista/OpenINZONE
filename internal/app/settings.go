@@ -40,13 +40,25 @@ func defaultAppSettings() AppSettings {
 func detectSystemLanguage() string {
 	for _, env := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
 		v := strings.ToLower(strings.TrimSpace(os.Getenv(env)))
-		if strings.HasPrefix(v, "pl") {
+		if v == "" {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(v, "es"):
+			return "es"
+		case strings.HasPrefix(v, "pt"):
+			return "pt-BR"
+		case strings.HasPrefix(v, "fr"):
+			return "fr"
+		case strings.HasPrefix(v, "de"):
+			return "de"
+		case strings.HasPrefix(v, "ja"):
+			return "ja"
+		case strings.HasPrefix(v, "pl"):
 			return "pl"
-		}
-		if strings.HasPrefix(v, "zh") {
+		case strings.HasPrefix(v, "zh"):
 			return "zh-TW"
-		}
-		if v != "" {
+		default:
 			return "en"
 		}
 	}
@@ -58,7 +70,7 @@ func normalizeAppSettings(cfg AppSettings) AppSettings {
 		cfg.BatteryPollIntervalSeconds = DefaultBatteryPollSeconds
 	}
 	switch cfg.Language {
-	case "pl", "en", "zh-TW":
+	case "en", "es", "pt-BR", "fr", "de", "ja", "pl", "zh-TW":
 	default:
 		cfg.Language = detectSystemLanguage()
 	}

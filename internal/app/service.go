@@ -19,11 +19,28 @@ type Service struct {
 	udevRules    string
 	notifierOnce sync.Once
 	notifier     *batteryNotifier
+
+	// emit sends an event to the frontend; nil means nobody is listening (CLI, tests).
+	emit func(name string, payload any)
+
+	mu       sync.Mutex
+	sessions map[int]*h9iiSession // open H9 II sessions by device index; guarded by mu
 }
 
 var deviceIOMu sync.Mutex
 
 func NewService() *Service { return &Service{} }
+
+// ServiceShutdown is called by Wails when the application quits; it releases open headset handles.
+func (s *Service) ServiceShutdown() error {
+	s.closeSessions()
+	return nil
+}
+
+// NewServiceWithEmitter is NewService plus a callback for pushing headset notifications to the frontend.
+func NewServiceWithEmitter(emit func(name string, payload any)) *Service {
+	return &Service{emit: emit}
+}
 
 // SetUdevRules configures the canonical udev rules content (embedded from packaging/linux/99-openinzone.rules).
 func (s *Service) SetUdevRules(rules string) {
@@ -38,6 +55,7 @@ func (s *Service) ensureNotifier() *batteryNotifier {
 }
 
 func (s *Service) ListDevices() ([]DeviceSummary, error) {
+	s.closeSessions() // indexes are only stable between scans
 	devs, err := inzoneDevices()
 	if err != nil {
 		return nil, err
@@ -97,6 +115,17 @@ func (s *Service) GetDeviceState(index int) (*DeviceState, error) {
 		if model != nil || batt != nil || len(fw) > 0 || serialState != nil {
 			return state, nil
 		}
+	}
+
+	if usb.IsH9II(info.ProductID) {
+		hs, err := s.sessionFor(index)
+		if err != nil {
+			state.Warnings = append(state.Warnings, err.Error())
+			return state, nil
+		}
+		state.Device = hs.info
+		readH9IIState(hs, state)
+		return state, nil
 	}
 
 	dev, openInfo, cleanup, err := openDevice(index)
@@ -240,6 +269,9 @@ func (s *Service) SetHeadphoneVolume(index int, percent int) error {
 	} else if ok {
 		return withLegacySerialSet(base, protocol.EvtHeadphoneVolume, []byte{0, raw, pct})
 	}
+	if s.isH9II(index) {
+		return s.h9iiSetEvent(index, protocol.EvtHeadphoneVolume, h9iiVolumeParam(percent))
+	}
 	return withHeadset(index, func(dev *hid.Device, info DeviceSummary) error {
 		if info.IsBuds {
 			if percent < 0 || percent > 30 {
@@ -262,6 +294,10 @@ func (s *Service) SetMicVolume(index int, percent int) error {
 	} else if ok {
 		return withLegacySerialSet(base, protocol.EvtMicVolume, []byte{0, raw, pct})
 	}
+	if s.isH9II(index) {
+		// the headset ignores every SET to event 36 over USB (tested): it only reports mute/attached
+		return h9iiUnavailable("microphone volume")
+	}
 	return withHeadset(index, func(dev *hid.Device, info DeviceSummary) error {
 		if info.IsBuds {
 			return airoha.OpenBuds(dev).SetMicVolume(pct)
@@ -281,6 +317,9 @@ func (s *Service) SetSidetone(index int, percent int) error {
 	} else if ok {
 		return withLegacySerialSet(base, protocol.EvtSidetoneVolume, []byte{raw, pct})
 	}
+	if s.isH9II(index) {
+		return s.h9iiSetEvent(index, protocol.EvtSidetoneVolume, h9iiSidetoneParam(percent))
+	}
 	return withHeadset(index, func(dev *hid.Device, info DeviceSummary) error {
 		if info.IsBuds {
 			return airoha.OpenBuds(dev).SetSidetone(pct)
@@ -298,6 +337,13 @@ func (s *Service) SetGameChatMix(index int, balance int) error {
 		return err
 	} else if ok {
 		return withLegacySerialSet(base, protocol.EvtGameChatMix, []byte{pct})
+	}
+	if s.isH9II(index) {
+		param, err := h9iiMixParam(balance)
+		if err != nil {
+			return err
+		}
+		return s.h9iiSetEvent(index, protocol.EvtGameChatMix, param)
 	}
 	return withHeadset(index, func(dev *hid.Device, info DeviceSummary) error {
 		if info.IsBuds {
@@ -325,6 +371,12 @@ func (s *Service) SetAmbient(index int, mode int, level int, voiceFocus bool) er
 			vf = 1
 		}
 		applyErr = withLegacySerialSet(base, protocol.EvtAmbSetting, []byte{byte(mode), raw, pct, vf})
+	} else if s.isH9II(index) {
+		param, err := h9iiAmbientParam(mode, level, voiceFocus)
+		if err != nil {
+			return err
+		}
+		applyErr = s.h9iiSetEvent(index, protocol.EvtAmbSetting, param)
 	} else {
 		applyErr = withHeadset(index, func(dev *hid.Device, info DeviceSummary) error {
 			if info.IsBuds {
@@ -349,6 +401,9 @@ func (s *Service) SetSurround(index int, enabled bool) error {
 		}
 		return withLegacySerialSet(base, protocol.EvtSurroundSetting, []byte{value})
 	}
+	if s.isH9II(index) {
+		return h9iiUnavailable("surround")
+	}
 	return withHeadset(index, func(dev *hid.Device, info DeviceSummary) error {
 		if info.IsBuds {
 			return airoha.OpenBuds(dev).SetSurround(enabled)
@@ -367,7 +422,9 @@ func (s *Service) SetNCStartupMode(index int, mode int) error {
 	} else if ok {
 		return withLegacySerialSet(base, protocol.EvtNCStartupMode, []byte{value})
 	}
-	return headsetOnly(index, "NC startup mode", func(dev *hid.Device) error {
+	return s.forHeadset(index, "NC startup mode", func(l h9iiLink) error {
+		return h9iiSetLink(l, protocol.EvtNCStartupMode, []byte{value})
+	}, func(dev *hid.Device) error {
 		return protocol.SetNCStartupMode(dev, value)
 	})
 }
@@ -382,7 +439,7 @@ func (s *Service) SetBTSoundQuality(index int, mode int) error {
 	} else if ok {
 		return withLegacySerialSet(base, protocol.EvtBTSoundQuality, []byte{value})
 	}
-	return headsetOnly(index, "Bluetooth sound quality", func(dev *hid.Device) error {
+	return s.forHeadset(index, "Bluetooth sound quality", nil, func(dev *hid.Device) error {
 		return protocol.SetBTSoundQuality(dev, value)
 	})
 }
@@ -397,7 +454,9 @@ func (s *Service) SetBTStartupMode(index int, mode int) error {
 	} else if ok {
 		return withLegacySerialSet(base, protocol.EvtBTStartupMode, []byte{value})
 	}
-	return headsetOnly(index, "Bluetooth startup mode", func(dev *hid.Device) error {
+	return s.forHeadset(index, "Bluetooth startup mode", func(l h9iiLink) error {
+		return h9iiSetLink(l, protocol.EvtBTStartupMode, []byte{value})
+	}, func(dev *hid.Device) error {
 		return protocol.SetBTStartupMode(dev, value)
 	})
 }
@@ -413,7 +472,9 @@ func (s *Service) SetAutoPowerOff(index int, minutes int) error {
 	} else if ok {
 		return withLegacySerialSet(base, protocol.EvtAutoPowerOff, []byte{byte(minutes)})
 	}
-	return headsetOnly(index, "auto power off", func(dev *hid.Device) error {
+	return s.forHeadset(index, "auto power off", func(l h9iiLink) error {
+		return h9iiAutoPowerOff(l, minutes)
+	}, func(dev *hid.Device) error {
 		return protocol.SetAutoPowerOff(dev, byte(minutes))
 	})
 }
@@ -428,7 +489,7 @@ func (s *Service) SetConnectionDestinationMode(index int, mode int) error {
 	} else if ok {
 		return withLegacySerialSet(base, protocol.EvtConnectionDest, []byte{value})
 	}
-	return headsetOnly(index, "connection destination mode", func(dev *hid.Device) error {
+	return s.forHeadset(index, "connection destination mode", nil, func(dev *hid.Device) error {
 		return protocol.SetConnectionDestinationMode(dev, value)
 	})
 }
@@ -443,7 +504,7 @@ func (s *Service) SetIncomingPermission(index int, enabled bool) error {
 		}
 		return withLegacySerialSet(base, protocol.EvtIncomingPerm, []byte{value})
 	}
-	return headsetOnly(index, "incoming permission", func(dev *hid.Device) error {
+	return s.forHeadset(index, "incoming permission", nil, func(dev *hid.Device) error {
 		return protocol.SetIncomingPermission(dev, enabled)
 	})
 }
@@ -462,7 +523,7 @@ func (s *Service) SetAssignableAction(index int, slot int, action int) error {
 	} else if ok {
 		return withLegacySerialSet(base, protocol.EvtAssignableParam, []byte{slotByte, actionByte})
 	}
-	return headsetOnly(index, "assignable settings", func(dev *hid.Device) error {
+	return s.forHeadset(index, "assignable settings", nil, func(dev *hid.Device) error {
 		return protocol.SetAssignableSettings(dev, []byte{slotByte, actionByte})
 	})
 }
@@ -591,7 +652,14 @@ func withHeadset(index int, fn func(*hid.Device, DeviceSummary) error) error {
 		return err
 	}
 	var lastErr error
+	tried := map[string]bool{}
 	for _, candidate := range candidates {
+		// A headset's HID collections share one device node; retrying a failed command on the same
+		// path would only repeat it (and, for a SET that went unacknowledged, send it again).
+		if tried[candidate.Path] {
+			continue
+		}
+		tried[candidate.Path] = true
 		dev, err := usb.Open(candidate)
 		if err != nil {
 			lastErr = fmt.Errorf("open %s %s: %w", candidate.Model, candidate.Path, err)
@@ -736,15 +804,7 @@ func getSimpleState(dev *hid.Device, eventID byte, warnings *[]string) *SimpleSt
 		appendProbeWarning(warnings, fmt.Sprintf("event %d", eventID), err)
 		return nil
 	}
-	raw := make([]int, len(pkt.Param))
-	for i, b := range pkt.Param {
-		raw[i] = int(b)
-	}
-	var value *int
-	if len(raw) > 0 {
-		value = intPtr(raw[0])
-	}
-	return &SimpleState{EventID: int(eventID), Value: value, Raw: raw}
+	return simpleStateFromParam(eventID, pkt.Param)
 }
 
 func appendProbeWarning(warnings *[]string, label string, err error) {
@@ -752,15 +812,6 @@ func appendProbeWarning(warnings *[]string, label string, err error) {
 		return
 	}
 	*warnings = append(*warnings, fmt.Sprintf("%s: %v", label, err))
-}
-
-func headsetOnly(index int, label string, fn func(*hid.Device) error) error {
-	return withHeadset(index, func(dev *hid.Device, info DeviceSummary) error {
-		if info.IsBuds {
-			return fmt.Errorf("%s command for INZONE Buds is not mapped yet", label)
-		}
-		return fn(dev)
-	})
 }
 
 func budsVolume(v *airoha.BudsVolumeInfo) *VolumeState {
